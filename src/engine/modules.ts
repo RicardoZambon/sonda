@@ -28,7 +28,7 @@ export const SPEC: Record<Kind, Spec> = {
   reactor: { metals: 40, parts: 25, hours: 120, know: 40, kw: 0, shed: 9, noisy: true, wear: 1 },
   needle: { metals: 80, parts: 40, hours: 320, know: 200, kw: 1, shed: 11, wear: 0.5 },
 }
-export const TECH = { probe2: 70, solar2: 100, water2: 130 }
+export const TECH = { probe2: 70, solar2: 100, water2: 130, grow2: 400, shield2: 700, needle2: 1200 }
 export const SOLAR_KW = 12, SOLAR_MAX = 26, REACTOR_KW = 34, BATTERY_KWH = 420, BEDS = 5
 export const NEEDLE_KWH = 2400, NEEDLE_LY = 10, NEEDLE_DAYS = 12
 

@@ -4,6 +4,7 @@ import { EVENT } from '../engine/events'
 import { EDGE, needleHelium, plan, starDistance } from '../engine/flight'
 import { answer, batteryCapOf as batteryCap, build, callHelp, callHome, capacity, count, depart, evening, H, jump, launchProbe, light, MINE_CERT, placeError, demandAt, ready, scrap, supplyAt, setMining, setPolicy, setShelter, sitesOf, SPEC, W } from '../engine/game'
 import { NEEDLE_KWH } from '../engine/modules'
+import { askHarbour, harbourError, jumpCost, lightError, startLight } from '../engine/skies'
 import { needleEdge, len } from '../engine/orbits'
 import type { Kind, Mode, State } from '../engine/types'
 import { rand } from '../engine/rng'
@@ -21,9 +22,10 @@ export const newPlayer = (style: Style, route: string, layout: Player['layout'],
 
 const LIKE: Record<string, string[]> = {
   adrift: ['ship', 'probe', 'line'], signal: ['go', 'leave'], signalLife: ['go'], capsule: ['careful', 'open'], feud: ['talk', 'apart'], birthday: ['party', 'gift'], blight: ['treat', 'cut'], dust: ['slow', 'around'], wreck: ['salvage'],
-  news: ['friend', 'now'], window: ['look'], badwater: ['boil', 'flush'], idea: ['yes', 'small'], overwork: ['rest'], station: ['water', 'food'], letters: ['read'], farewell: ['together'], dream: ['free'], plume: ['fly'], gecko: ['keep'],
+  news: ['friend', 'now'], window: ['look'], badwater: ['boil', 'flush'], idea: ['yes', 'small'], overwork: ['rest'], station: ['water', 'food'], letters: ['read'], farewell: ['together'], mastery: ['first', 'second'], council: ['watch', 'garden', 'same'], couple: ['party', 'room'], noise: ['pad', 'swap'], lesson: ['teach'], wall: ['paint'], music: ['make'], theft: ['quiet'], dark: ['stories'], creak: ['overhaul', 'patch'], memory: ['light'],
+  twoPods: ['both', 'air', 'near'], miners: ['fix', 'tow', 'air'], sleeper: ['slow', 'wake'], blamed: ['trust'], pastLife: ['search', 'call'], sunStar: ['toast'], page: ['name'], harbour: ['found'], dream: ['free'], plume: ['fly'], gecko: ['keep'],
 }
-const BAD: Record<string, string[]> = { adrift: ['line'], blight: ['leave'], dust: ['through'], badwater: ['drink'], overwork: ['push'], feud: ['leave'], signal: ['leave'], birthday: ['later'], news: ['hide'] }
+const BAD: Record<string, string[]> = { adrift: ['line'], blight: ['leave'], dust: ['through'], badwater: ['drink'], overwork: ['push'], feud: ['leave'], signal: ['leave'], birthday: ['later'], news: ['hide'], twoPods: ['none'], miners: ['none'], creak: ['wait'], noise: ['bear'], lesson: ['no'], theft: ['open'], blamed: ['rules'], pastLife: ['no'], couple: ['later'] }
 
 function cell(s: State, p: Player, k: Kind): [number, number] | null {
   let b: [number, number] | null = null, v = -1e9
@@ -97,17 +99,20 @@ export function act(s: State, p: Player) {
     site.forEach((x, i) => { if (x.cert >= MINE_CERT && x.left > 0 && need(x.k) > v) { v = need(x.k); b = i } })
     setMining(s, b >= 0 ? b : null)
   }
+  // At another star: a lighthouse, the page of the atlas, and one day a second village.
+  if (good && s.sys !== 'sol' && s.at) { if (!lightError(s) && s.res.metals > 55) startLight(s); if (!harbourError(s)) askHarbour(s) }
   const stay = (s.t - p.arrived) / 24, sick = alive(s).some((q) => worst(q) > 40), broken = s.mods.some((m) => m.fault || m.build)
   const minStay = s.at === 'earth' ? 2 : !s.at ? 0 : good ? 45 : p.style === 'greedy' ? 20 : 8
   let ok = stay >= minStay && !(good && (sick || broken))
   // Strong radiation: take what is there and leave in time.
   const hot = !!s.at && BODIES[s.at].rad > 0.3 && good && alive(s).some((q) => q.acute > 70)
   if (good && s.at !== 'earth' && s.mining !== null && stay < 200) ok = false
+  if (good && s.sys !== 'sol' && s.at && stay < 260 && (s.lamp || !s.pages.includes(s.sys))) ok = false
   if (good && s.at && list.length && stay < 260 && s.at !== 'earth' && (list[0] !== 'needle' || stay < 400) && s.mining !== null) ok = false
   if (next === 'edge' && len(s.pos) >= needleEdge(s.sys)) { p.leg++; return }
   if (p.leg > 0 && next in SYS && ok) {
     const n = s.mods.find((m) => m.k === 'needle')
-    if (n && !n.build && n.charge >= NEEDLE_KWH * 0.99 && s.res.helium >= needleHelium(starDistance(s.sys, next))) { if (!jump(s, next)) p.leg++ }
+    if (n && !n.build && n.charge >= NEEDLE_KWH * 0.99 && s.res.helium >= jumpCost(s, next)) { if (!jump(s, next)) p.leg++ }
     return
   }
   if (next === 'edge' && ok) {

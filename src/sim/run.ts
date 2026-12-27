@@ -22,7 +22,7 @@ if (args[0] === 'why') for (let i = 1; i <= Number(args[5] ?? 6); i++) play(args
 else if (args[0] === 'watch') {
   const { s } = play(args[1] as Style, args[2] ?? 'classic', 'near', Number(args[3] ?? 1), (args[4] ?? 'normal') as Level, Number(args[5] ?? 8), Number(args[6] ?? 60))
   console.log(s.over, s.goalsDone.map((g) => g.id + '@' + Math.round(g.t / 24)).join(' '), s.stats)
-  console.log(s.crew.filter((c) => !c.alive).map((c) => c.name + ' ' + c.died!.cause + ' day ' + Math.round(c.died!.t / 24)))
+  console.log(s.crew.filter((c) => c.died).map((c) => c.name + ' ' + c.died!.cause + ' day ' + Math.round(c.died!.t / 24)))
 } else {
   const runs = Number(args[0] ?? 12), years = Number(args[1] ?? 10), out: string[] = []
   const [part, of] = (args.find((a) => a.includes('/')) ?? '0/1').split('/').map(Number); let nth = 0

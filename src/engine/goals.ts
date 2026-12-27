@@ -2,6 +2,7 @@ import { BODIES } from './bodies'
 import { alive, change, halt, log } from './core'
 import { count, ready } from './modules'
 import { len } from './orbits'
+import { chained } from './skies'
 import type { State } from './types'
 
 export interface Goal { id: string; done: (s: State) => boolean; know: number; gift?: Partial<Record<'parts' | 'metals' | 'food' | 'water' | 'fuel', number>>; part: 0 | 1 | 2 }
@@ -22,7 +23,11 @@ export const GOALS: Goal[] = [
   { id: 'edge', part: 2, know: 20, done: (s) => s.sys !== 'sol' || len(s.pos) >= 19.5 },
   { id: 'star', part: 2, know: 40, done: (s) => s.stats.jumps > 0 && s.sys !== 'sol' && !(s.flight?.kind === 'needle') },
   { id: 'world', part: 2, know: 40, done: (s) => s.sys !== 'sol' && !!s.at && BODIES[s.at]?.kind === 'planet' },
-  { id: 'five', part: 2, know: 60, done: (s) => new Set(s.visited.map((b) => BODIES[b].sys)).size >= 6 },
+  { id: 'page', part: 2, know: 20, done: (s) => s.pages.length > 0 },
+  { id: 'light', part: 2, know: 20, done: (s) => s.lights.length > 0 },
+  { id: 'chain', part: 2, know: 40, done: (s) => chained(s) >= 2 },
+  { id: 'harbour', part: 2, know: 60, done: (s) => !!s.harbour },
+  { id: 'atlas', part: 2, know: 60, done: (s) => s.pages.length >= 8 },
 ]
 export function goalStep(s: State) {
   const g = GOALS[s.goal]

@@ -2,9 +2,8 @@
 import { computed } from 'vue'
 import { STAR } from '../../engine/bodies'
 import { EDGE } from '../../engine/flight'
-import { batteryCapOf, capacity, light, loadOf, solarOut } from '../../engine/game'
+import { batteryCapOf, capacity, light, loadOf, reactorKw, solarOut } from '../../engine/game'
 import { daysLeft, net } from '../../engine/core'
-import { REACTOR_KW } from '../../engine/modules'
 import { len } from '../../engine/orbits'
 import { RES } from '../../engine/types'
 import { date, num, short, signed, span, t } from '../i18n'
@@ -33,7 +32,7 @@ const detail = computed(() => {
   const plus: [string, number][] = [], minus: [string, number][] = []
   if (k === 'energy') {
     const l = light(s); let sun = 0; const by: Record<string, number> = {}
-    for (const m of s.mods) { sun += solarOut(s, m, l); if (m.k === 'reactor' && m.on && !m.fault && !m.build && !m.off) plus.push([t('mod.reactor'), REACTOR_KW]); if (m.on) by[m.k] = (by[m.k] ?? 0) + loadOf(s, m, l) }
+    for (const m of s.mods) { sun += solarOut(s, m, l); if (m.k === 'reactor' && m.on && !m.fault && !m.build && !m.off) plus.push([t('mod.reactor'), reactorKw(s)]); if (m.on) by[m.k] = (by[m.k] ?? 0) + loadOf(s, m, l) }
     if (sun) plus.unshift([t('mod.solar'), sun])
     for (const m in by) if (by[m] > 0.05) minus.push([t('mod.' + m), by[m]])
   } else for (const c in s.flow[k] ?? {}) { const v = s.flow[k][c]; if (Math.abs(v) >= 0.05) (v > 0 ? plus : minus).push([t('cause.flow.' + c), Math.abs(v)]) }

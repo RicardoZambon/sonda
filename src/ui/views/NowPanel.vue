@@ -29,7 +29,7 @@ const errs = computed(() => { void ui.v; const s = game(); return { call: callEr
     </ul>
     <div v-if="goal" class="patch">
       <small>{{ t('goal') }}</small><b>{{ t('goal.' + goal.id) }}</b><p>{{ t('goalText.' + goal.id) }}</p>
-      <button v-if="['moon', 'mars', 'belt', 'jupiter', 'saturn', 'edge', 'star', 'five', 'world', 'probe', 'mine'].includes(goal.id)" @click="ui.tab = 'now'; open('map')">{{ t('openMap') }}</button>
+      <button v-if="['moon', 'mars', 'belt', 'jupiter', 'saturn', 'edge', 'star', 'world', 'page', 'light', 'chain', 'harbour', 'atlas', 'probe', 'mine'].includes(goal.id)" @click="ui.tab = 'now'; open('map')">{{ t('openMap') }}</button>
       <button v-else @click="ui.tab = 'now'; open('build')">{{ t('tab.build') }}</button>
     </div>
     <h3>{{ t('together') }}</h3>

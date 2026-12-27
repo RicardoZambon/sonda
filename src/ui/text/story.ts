@@ -32,7 +32,7 @@ export const STORY: Dict = {
   'goal.saturn': ['Chegar a Saturno', 'Reach Saturn'], 'goalText.saturn': ['Titã tem lagos de metano e Encélado lança água no espaço. O planeta guarda hélio-3.', 'Titan has lakes of methane, and Enceladus throws water into space. The planet holds helium-3.'],
   'goal.needle': ['Construir a Agulha', 'Build the Needle'], 'goalText.needle': ['Pede 200 de conhecimento, 80 metais e 40 peças. É a única peça impossível desta nave.', 'It asks for 200 knowledge, 80 metals and 40 parts. It is the only impossible part of this ship.'],
   'goal.edge': ['Ir além de 20 UA do Sol', 'Go beyond 20 AU from the Sun'], 'goalText.edge': ['A Agulha só funciona longe da gravidade. Lá quase não há luz: a energia vem do reator.', 'The Needle works only far from gravity. There is almost no light there: power comes from the reactor.'],
-  'goal.star': ['Chegar a outra estrela', 'Reach another star'], 'goalText.star': ['Carregue a Agulha e escolha uma estrela a até 10 anos-luz. Não haverá chamadas para casa.', 'Charge the Needle and choose a star within 9 light-years. There will be no calls home.'],
+  'goal.star': ['Chegar a outra estrela', 'Reach another star'], 'goalText.star': ['Carregue a Agulha e escolha uma estrela a até 10 anos-luz. Não haverá chamadas para casa.', 'Charge the Needle and choose a star within 10 light-years. There will be no calls home.'],
   'goal.world': ['Entrar em órbita de outro mundo', 'Orbit another world'], 'goalText.world': ['Os planetas são reais. O que há neles, ninguém sabe ainda.', 'The planets are real. What is on them, nobody knows yet.'],
   'goal.five': ['Conhecer cinco estrelas', 'Visit five stars'], 'goalText.five': ['O caminho agora é seu.', 'The way is now yours.'],
   // Events

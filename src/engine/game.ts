@@ -1,15 +1,17 @@
-import { ambient, BODIES, STAR } from './bodies'
+import { ambient, BODIES, SKY, STAR } from './bodies'
 import { alive, change, chance, clamp, decayFlow, halt, hour, hurt, LEVEL, log, who } from './core'
 import { crewStep, hasTech, makePerson, openTasks, shield } from './crew'
 import { answer, eventStep } from './events'
-import { EDGE, flightTime, jd, meet, needleHelium, needleHours, plan, shipPos, starDistance } from './flight'
+import { askHarbour, chain, HARBOUR, harbourError, jumpCost, knows, LIGHT, lightError, reachOf, startLight, survey } from './skies'
+import { linked, talent } from './village'
+import { aim, EDGE, flightTime, jd, meet, needleHours, plan, shipPos, starDistance } from './flight'
 import { goalStep } from './goals'
-import { batteryCap, capacity, count, H, isOuter, mod, near, NEEDLE_KWH, NEEDLE_LY, paths, placeError, REACTOR_KW, ready, SOLAR_KW, SOLAR_MAX, SPEC, W, works } from './modules'
+import { batteryCap, capacity, count, H, isOuter, mod, near, NEEDLE_KWH, paths, placeError, REACTOR_KW, ready, SOLAR_KW, SOLAR_MAX, SPEC, W, works } from './modules'
 import { len, lightAt, needleEdge, posAU, sub } from './orbits'
 import { between, pick, rand, seeded } from './rng'
 import type { Duty, FaultKind, Kind, Level, Mode, Module, Policy, Site, State, Task } from './types'
 
-export const VERSION = 2
+export const VERSION = 3
 const LAYOUT: [Kind, number, number][] = [
   ['drive', 2, 2], ['workshop', 3, 2], ['storage', 4, 2], ['quarters', 5, 2], ['common', 6, 2], ['bridge', 7, 2],
   ['battery', 3, 1], ['air', 4, 1], ['greenhouse', 5, 1], ['water', 6, 1], ['airlock', 4, 3], ['storage', 5, 3],
@@ -23,7 +25,7 @@ export function newGame(seed = 1, level: Level = 'normal', ship = 'Andorinha'): 
     sys: 'sol', at: 'earth', pos: [1, 0, 0], flight: null, nav: 100, sites: {}, mining: null, visited: ['earth'], probes: [], knowledge: 0,
     policy: { rations: false, saving: false, autoCall: false, autoEvening: false, autoShelter: false, partsGoal: 30, fuelGoal: 60, craft: true, refine: true },
     storm: null, nextStorm: 0, nextHit: 0, shelter: false, gather: 0, lastCall: 0, lastEvening: -480, lastHelp: -1e6, drone: null,
-    event: null, nextEvent: 0, seen: {}, flags: {}, goal: 0, goalsDone: [], log: [], over: null, won: null, pause: null,
+    event: null, nextEvent: 0, seen: {}, flags: {}, custom: null, lights: [], lamp: null, survey: {}, pages: [], harbour: null, goal: 0, goalsDone: [], log: [], over: null, won: null, pause: null,
     stats: { fixed: 0, mined: 0, built: 0, rescued: 0, lost: 0, km: 0, jumps: 0, crafted: 0 },
   }
   rand(s)
@@ -43,7 +45,9 @@ const newMod = (s: State, k: Kind, x: number, y: number, cond = 100): Module => 
 export const light = (s: State) => s.flight?.kind === 'needle' ? 0 : lightAt(s.sys, s.pos)
 
 // --- Power -----------------------------------------------------------------
-export const solarOut = (s: State, m: Module, l = light(s)) => m.build || m.fault || m.off || !paths(s).live.has(m.id) ? 0 : Math.min(SOLAR_MAX, SOLAR_KW * l) * (0.4 + 0.6 * m.cond / 100) * (hasTech(s, 'solar2') ? 1.35 : 1)
+const panel = (s: State) => (hasTech(s, 'solar2') ? 1.35 : 1) * (knows(s, 'bright') ? 1.25 : 1)
+export const reactorKw = (s: State) => REACTOR_KW * (knows(s, 'dead') ? 1.2 : 1)
+export const solarOut = (s: State, m: Module, l = light(s)) => m.build || m.fault || m.off || !paths(s).live.has(m.id) ? 0 : Math.min(SOLAR_MAX, SOLAR_KW * l) * (0.4 + 0.6 * m.cond / 100) * panel(s)
 export function loadOf(s: State, m: Module, l = light(s)): number {
   if (isOuter(m) || m.build || m.off || m.fault || m.k === 'battery' || m.k === 'reactor') return 0
   let kw = SPEC[m.k].kw + 0.35 * (1 - Math.min(1, l))
@@ -59,7 +63,7 @@ const refining = (s: State) => s.policy.refine && s.res.fuel < Math.min(s.policy
 export function powerStep(s: State, flow = true) {
   const l = light(s), live = paths(s).live, cap = batteryCap(s)
   let solar = 0, supply = 0
-  for (const m of s.mods) { if (isOuter(m)) solar += solarOut(s, m, l); if (m.k === 'reactor' && live.has(m.id) && !m.fault && !m.build && !m.off) supply += REACTOR_KW * (0.5 + 0.5 * m.cond / 100) }
+  for (const m of s.mods) { if (isOuter(m)) solar += solarOut(s, m, l); if (m.k === 'reactor' && live.has(m.id) && !m.fault && !m.build && !m.off) supply += reactorKw(s) * (0.5 + 0.5 * m.cond / 100) }
   supply += solar
   s.battery = Math.min(s.battery, cap)
   const loads = s.mods.filter((m) => !isOuter(m)).sort((a, b) => SPEC[a.k].shed - SPEC[b.k].shed || a.id - b.id)
@@ -84,7 +88,7 @@ export function powerStep(s: State, flow = true) {
 /** Power that the ship would make at another amount of light. */
 export function supplyAt(s: State, l: number): number {
   let kw = 0
-  for (const m of s.mods) if (!m.build && !m.off) { if (m.k === 'solar') kw += Math.min(SOLAR_MAX, SOLAR_KW * l) * (0.4 + 0.6 * m.cond / 100) * (hasTech(s, 'solar2') ? 1.35 : 1); if (m.k === 'reactor') kw += REACTOR_KW * (0.5 + 0.5 * m.cond / 100) }
+  for (const m of s.mods) if (!m.build && !m.off) { if (m.k === 'solar') kw += Math.min(SOLAR_MAX, SOLAR_KW * l) * (0.4 + 0.6 * m.cond / 100) * panel(s); if (m.k === 'reactor') kw += reactorKw(s) * (0.5 + 0.5 * m.cond / 100) }
   return kw
 }
 export const demandAt = (s: State, l: number) => s.mods.reduce((n, m) => n + (m.k === 'refinery' ? SPEC.refinery.kw : loadOf(s, m, l)), 0)
@@ -110,15 +114,15 @@ function resourceStep(s: State) {
     if (!works(m)) { m.tend = Math.max(0, m.tend - 0.7); continue }
     m.tend = Math.max(0, m.tend - 1.3)
     if (s.res.water <= 0) continue
-    const wet = near(s, m).some((q) => q.k === 'water' && works(q)) ? 1.1 : 1, g = m.tend / 100 * eff(m)
+    const wet = (linked(s, m, 'wet') ? 1.1 : 1) * (talent(s, 'harvest') ? 1.15 : 1) * (hasTech(s, 'grow2') ? 1.15 : 1) * (knows(s, 'plain') ? 1.15 : 1), g = m.tend / 100 * eff(m)
     change(s, 'food', 'greenhouse', 0.22 * g * wet); change(s, 'oxygen', 'greenhouse', 0.03 * g); change(s, 'water', 'greenhouse', s.res.food >= capacity(s).food * 0.98 ? -0.01 : -0.04) // With a full store the gardener keeps the plants small.
     s.co2 = clamp(s.co2 - 0.2 * g)
   }
-  const eat = 0.075 * n * (s.policy.rations ? 0.7 : 1)
+  const eat = 0.075 * n * (s.policy.rations ? 0.7 : 1) * (s.custom === 'table' ? 1.08 : 1)
   s.unfed = 1 + change(s, 'food', 'crew', -eat) / Math.max(eat, 1e-9)
   if (s.res.ice > 0 && s.res.water < cap.water * 0.7 && ready(s, 'water').length) { const i = Math.min(s.res.ice, 0.15); change(s, 'ice', 'melt', -i); change(s, 'water', 'melt', i * 100) }
   const r = ready(s, 'refinery')[0]
-  if (r && refining(s)) { const i = -change(s, 'ice', 'refine', -0.24 * eff(r)); change(s, 'fuel', 'refine', i * 0.8); change(s, 'oxygen', 'refine', i * 2) }
+  if (r && refining(s)) { const i = -change(s, 'ice', 'refine', -0.24 * eff(r)); change(s, 'fuel', 'refine', i * (linked(s, r, 'pipe') ? 0.96 : 0.8)); change(s, 'oxygen', 'refine', i * 2) }
 }
 
 // --- Wear and faults -------------------------------------------------------
@@ -141,7 +145,7 @@ function kindOf(s: State, m: Module): FaultKind {
   return isOuter(m) || r < 0.85 ? 'fault' : 'leak'
 }
 function faultStep(s: State) {
-  const lv = LEVEL[s.level], l = light(s), heat = Math.max(1, 1 + (l - 2) * 0.16)
+  const lv = LEVEL[s.level], l = light(s), heat = Math.max(1, 1 + (l - 2) * 0.16), slow = (talent(s, 'tuner') ? 0.85 : 1) * (knows(s, 'rich') ? 0.85 : 1), eyes = s.custom === 'watch' ? 0.7 : 1
   for (const m of s.mods) {
     if (m.build) continue
     if (m.fault) {
@@ -155,13 +159,13 @@ function faultStep(s: State) {
     }
     const busy = m.k !== 'drive' || s.flight?.kind === 'cruise'
     if (!busy) continue
-    m.cond = Math.max(2, m.cond - 0.0145 * (SPEC[m.k].wear ?? 1) * lv.fail * (isOuter(m) ? heat : 1 + (heat - 1) * 0.3))
-    if (s.t > 400 && chance(s, 3.6e-5 * lv.fail * Math.exp((85 - m.cond) / 22))) breakMod(s, m, kindOf(s, m))
+    m.cond = Math.max(2, m.cond - 0.0145 * (SPEC[m.k].wear ?? 1) * slow * lv.fail * (isOuter(m) ? heat : 1 + (heat - 1) * 0.3))
+    if (s.t > 400 && chance(s, 3.6e-5 * eyes * lv.fail * Math.exp((85 - m.cond) / 22))) breakMod(s, m, kindOf(s, m))
   }
   // The first fault comes on the first flight, so that the player learns it on a safe day.
   if (!s.flags.first && s.flight && s.t > 60) { s.flags.first = 1; const m = s.mods.find((m) => m.k === 'water' && !m.fault); if (m) { breakMod(s, m, 'fault'); m.fault!.need = 6 } }
   if (s.t >= s.nextHit) {
-    s.nextHit = s.t + Math.round(between(s, 120, 330) * 24 / lv.fail)
+    s.nextHit = s.t + Math.round(between(s, 120, 330) * 24 / lv.fail * (SKY[s.sys]?.includes('dust') ? 0.45 : 1) * (talent(s, 'lookout') ? 1.6 : 1) * (knows(s, 'dust') ? 1.5 : 1))
     const list = s.mods.filter((m) => !m.build && !m.fault && m.k !== 'drive'), edge = list.filter((m) => near(s, m).length < 4)
     if (edge.length) { const m = pick(s, edge); breakMod(s, m, isOuter(m) ? 'fault' : 'breach') }
   }
@@ -171,8 +175,10 @@ function faultStep(s: State) {
 function stormStep(s: State) {
   const lv = LEVEL[s.level], l = light(s)
   if (!s.storm && s.t >= s.nextStorm) {
-    s.nextStorm = s.t + Math.round(between(s, 70, 190) * 24 / lv.event)
-    const power = between(s, 4, 11) * Math.min(6, l) * lv.harm
+    const sky = SKY[s.sys] ?? [], wild = sky.includes('flare')
+    s.nextStorm = s.t + Math.round(between(s, 70, 190) * 24 / lv.event * (wild ? 0.4 : sky.includes('quiet') ? 1.8 : 1))
+    // Flares of a red dwarf carry much more than its faint light suggests.
+    const power = between(s, 4, 11) * Math.max(wild ? 0.5 : 0, Math.min(6, l)) * (hasTech(s, 'shield2') ? 0.65 : 1) * (knows(s, 'flare') ? 0.75 : 1) * lv.harm
     if (power > 0.9) { s.storm = { warn: 12, left: Math.round(between(s, 14, 34)), power }; log(s, 'stormSoon', {}, 3); halt(s, 'storm'); if (s.policy.autoShelter) s.flags.autoShelter = 1 }
   }
   if (s.storm) {
@@ -191,7 +197,9 @@ function moveStep(s: State) {
   if (!f) {
     if (s.at && s.t % 6 === 0) s.pos = posAU(s.at, jd(s))
     // The crew also looks from orbit. It is slow, but it needs no probe.
-    if (s.at && s.t % 24 === 0) for (const x of sitesOf(s, s.at)) if (x.cert < 0.56) { const old = x.cert; x.cert = Math.min(0.56, x.cert + 0.008); if (old < MINE_CERT && x.cert >= MINE_CERT) { log(s, 'surveyed', { res: '@res.' + x.k, body: '@body.' + s.at }, 1); halt(s, 'surveyed') } }
+    if (s.at && s.t % 24 === 0) for (const x of sitesOf(s, s.at)) if (x.cert < 0.56) { const old = x.cert; x.cert = Math.min(0.56, x.cert + (talent(s, 'surveyor') ? 0.016 : 0.008)); if (old < MINE_CERT && x.cert >= MINE_CERT) { log(s, 'surveyed', { res: '@res.' + x.k, body: '@body.' + s.at }, 1); halt(s, 'surveyed') } }
+    // Without a laboratory the crew still looks out of the window.
+    if (s.at && s.t % 24 === 0) survey(s, 1.5)
     return
   }
   if (f.kind === 'needle') { if (++f.prog >= f.total) arriveStar(s, f.toSys); return }
@@ -242,7 +250,7 @@ export function siteRange(s: State, id: string, i: number): [number, number] {
 function probeStep(s: State) {
   for (const p of s.probes) if (s.t >= p.t1) {
     const b = { body: '@body.' + p.target }
-    if (s.goal > 2 && chance(s, 0.06)) { log(s, 'probeLost', b, 2); continue }
+    if (s.goal > 2 && !talent(s, 'surveyor') && chance(s, 0.06)) { log(s, 'probeLost', b, 2); continue }
     for (const x of sitesOf(s, p.target)) x.cert = 1 - (1 - x.cert) * (1 - p.q)
     s.knowledge += 3; log(s, 'probeDone', b, 1); halt(s, 'probe:' + p.target)
   }
@@ -268,7 +276,7 @@ export function tick(s: State) {
   const before = s.stats.lost
   crewStep(s)
   if (!alive(s).length) { s.over = { t: s.t, cause: s.crew.slice().sort((a, b) => (b.died?.t ?? 0) - (a.died?.t ?? 0))[0]?.died?.cause ?? 'illness' }; log(s, 'over', {}, 3); halt(s, 'over'); s.event = null; return }
-  if (s.stats.lost > before) s.event = { id: 'farewell', t: s.t, who: [s.crew.filter((p) => !p.alive).sort((a, b) => b.died!.t - a.died!.t)[0].id] }
+  if (s.stats.lost > before) s.event = { id: 'farewell', t: s.t, who: [s.crew.filter((p) => p.died).sort((a, b) => b.died!.t - a.died!.t)[0].id] }
   eventStep(s, LEVEL[s.level].event)
   goalStep(s)
   warnStep(s)
@@ -295,7 +303,7 @@ export function depart(s: State, dest: string, mode: Mode): Err {
   if (p.fuel > s.res.fuel) return 'noFuel'
   change(s, 'fuel', 'depart', -p.fuel)
   s.flight = { kind: 'cruise', dest, from: p.from, edge: p.edge, total: p.hours, prog: 0, mode, sys: s.sys, toSys: s.sys, ta: p.ta, delay: 0 }
-  s.at = null; s.mining = null; s.nav = Math.max(s.nav, 60)
+  s.at = null; s.mining = null; s.lamp = null; s.nav = Math.max(s.nav, 60)
   log(s, 'depart', dest === EDGE ? { body: '@edge' } : { body: '@body.' + dest }, 1)
   return null
 }
@@ -304,16 +312,16 @@ export function jumpError(s: State, to: string): Err {
   if (!n) return 'noNeedle'
   if (s.flight) return 'flying'
   if (to === s.sys) return 'noPlan'
-  if (ly > NEEDLE_LY) return 'tooFar'
+  if (ly > reachOf(s)) return 'tooFar'
   if (len(s.pos) < needleEdge(s.sys)) return 'tooNear'
   if (n.charge < NEEDLE_KWH * 0.99) return 'noCharge'
-  if (s.res.helium < needleHelium(ly)) return 'noHelium'
+  if (s.res.helium < jumpCost(s, to)) return 'noHelium'
   return null
 }
 export function jump(s: State, to: string): Err {
   const e = jumpError(s, to); if (e) return e
   const ly = starDistance(s.sys, to), n = s.mods.find((m) => m.k === 'needle')!
-  change(s, 'helium', 'needle', -needleHelium(ly)); n.charge = 0
+  change(s, 'helium', 'needle', -jumpCost(s, to)); n.charge = 0
   s.flight = { kind: 'needle', dest: to, from: { id: null, pos: s.pos, t: s.t, to: s.t, turn: 0, spin: 0 }, total: needleHours(ly), prog: 0, mode: 'normal', sys: s.sys, toSys: to, ta: 0, delay: 0 }
   s.at = null; s.mining = null; s.probes = []; s.drone = null; s.storm = null
   log(s, 'jump', { star: STAR[to].name }, 1)
@@ -344,15 +352,16 @@ export function setMining(s: State, i: number | null): Err {
   if (x.left <= 0) return 'empty'
   s.mining = i; return null
 }
+export const metalsFor = (s: State, k: Kind) => Math.ceil(SPEC[k].metals * (knows(s, 'poor') ? 0.8 : 1))
 export function build(s: State, k: Kind, x: number, y: number): Err {
   const sp = SPEC[k]
   if (sp.fixed) return 'cellTaken'
   if (s.knowledge < sp.know) return 'locked'
   if (k === 'needle' && s.mods.some((m) => m.k === 'needle')) return 'onlyOne'
   const e = placeError(s, k, x, y); if (e) return e
-  if (s.res.metals < sp.metals) return 'noMetals'
+  if (s.res.metals < metalsFor(s, k)) return 'noMetals'
   if (s.res.parts < sp.parts) return 'noParts'
-  change(s, 'metals', 'build', -sp.metals); change(s, 'parts', 'build', -sp.parts)
+  change(s, 'metals', 'build', -metalsFor(s, k)); change(s, 'parts', 'build', -sp.parts)
   s.mods.push({ ...newMod(s, k, x, y), on: false, tend: 30, build: { need: sp.hours, done: 0 } }); s.rev++
   log(s, 'buildGo', { mod: '@mod.' + k })
   return null
@@ -385,7 +394,7 @@ export function order(s: State, id: number, t: Omit<Task, 'why'> | null): Err {
   p.order = t && { ...t, why: 'order' }; return null
 }
 export function setPolicy(s: State, p: Partial<Policy>) { Object.assign(s.policy, p); powerStep(s, false) }
-export function callError(s: State): Err { return s.sys !== 'sol' || s.flight?.kind === 'needle' ? 'tooFarHome' : s.battery < 60 ? 'noPower' : s.t - s.lastCall < 7 * 24 && s.lastCall > 0 ? 'tooSoon' : null }
+export function callError(s: State): Err { return chain(s) === null || s.flight?.kind === 'needle' ? 'tooFarHome' : s.battery < 60 ? 'noPower' : s.t - s.lastCall < 7 * 24 && s.lastCall > 0 ? 'tooSoon' : null }
 export function callHome(s: State): Err {
   const e = callError(s); if (e) return e
   s.battery -= 40; s.lastCall = s.t; for (const p of alive(s)) p.boost += 5
@@ -394,12 +403,31 @@ export function callHome(s: State): Err {
 export const eveningError = (s: State): Err => s.res.food < 12 ? 'noFood' : s.t - s.lastEvening < 10 * 24 ? 'tooSoon' : s.shelter ? 'inShelter' : null
 export function evening(s: State): Err { const e = eveningError(s); if (e) return e; change(s, 'food', 'evening', -6); s.gather = 4; s.lastEvening = s.t; log(s, 'evening', {}, 0); return null }
 export function setShelter(s: State, on: boolean) { s.shelter = on }
-export function helpError(s: State): Err { return s.sys !== 'sol' || s.flight?.kind === 'needle' ? 'tooFarHome' : s.drone ? 'onWay' : s.t - s.lastHelp < 400 * 24 ? 'tooSoon' : null }
-export const helpTime = (s: State) => Math.round(48 + flightTime(Math.max(0.003, len(sub(s.pos, posAU('earth', jd(s))))), 25, 140).hours)
+export function helpError(s: State): Err { return chain(s) === null || s.flight?.kind === 'needle' ? 'tooFarHome' : s.drone ? 'onWay' : s.t - s.lastHelp < 400 * 24 ? 'tooSoon' : null }
+export const helpTime = (s: State) => s.sys !== 'sol' ? Math.round(24 * (30 + 12 * (chain(s) ?? 0))) : Math.round(48 + flightTime(Math.max(0.003, len(sub(s.pos, posAU('earth', jd(s))))), 25, 140).hours)
 export function callHelp(s: State): Err { const e = helpError(s); if (e) return e; s.lastHelp = s.t; s.drone = { t: s.t + helpTime(s) }; log(s, 'helpGo', {}, 1); return null }
 
+export { askHarbour, HARBOUR, harbourError, LIGHT, lightError, startLight }
 export { ambient, answer, openTasks, W, H, batteryCap as batteryCapOf, capacity, count, placeError, ready, SPEC }
 export const save = (s: State) => JSON.stringify(s)
 export function load(text: string): State | null {
-  try { const s = JSON.parse(text) as State; return s && s.v === VERSION && Array.isArray(s.mods) && Array.isArray(s.crew) ? s : null } catch { return null }
+  return read(text).s
+}
+/** Reads a save. Older versions are brought up to date. `err` says why a text cannot be opened. */
+export function read(text: string): { s: State | null; err: 'notSave' | 'newer' | 'broken' | null } {
+  let s: State
+  try { s = JSON.parse(text) } catch { return { s: null, err: 'notSave' } }
+  if (!s || typeof s !== 'object' || typeof s.v !== 'number' || !Array.isArray(s.mods) || !Array.isArray(s.crew)) return { s: null, err: 'notSave' }
+  if (s.v > VERSION) return { s: null, err: 'newer' }
+  try {
+    const blank = newGame(1)
+    if (s.v < 3) { s.custom = null; s.lights = []; s.lamp = null; s.survey = {}; s.pages = []; s.harbour = null; s.goal = Math.min(s.goal, 15) }
+    for (const k in blank) if (!(k in s)) return { s: null, err: 'broken' }
+    if (s.v < 2 && s.flight?.kind === 'cruise') { const f = s.flight; f.from = aim(f.sys, { ...f.from, to: f.from.t, turn: 0, spin: 0 }, f.dest, f.edge, f.total) }
+    s.v = VERSION
+    // A damaged save shows itself in the first hours. Try them on a copy.
+    const c = structuredClone(s); for (let i = 0; i < 24; i++) { c.pause = null; tick(c) } alive(c).forEach((p) => p.name.length)
+    for (const v of [...Object.values(c.res), c.battery, c.t, ...c.pos]) if (!Number.isFinite(v)) return { s: null, err: 'broken' }
+  } catch { return { s: null, err: 'broken' } }
+  return { s, err: null }
 }

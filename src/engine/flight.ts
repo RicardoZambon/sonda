@@ -2,6 +2,7 @@ import { AU_KM, BODIES, STAR } from './bodies'
 import { len, mul, needleEdge, posAU, sub, type Vec } from './orbits'
 import type { Flight, Mode, State } from './types'
 import { NEEDLE_DAYS } from './modules'
+import { talent } from './village'
 
 export const START_JD = 2466793.5 // 2041-10-01
 export const jd = (s: { t: number }) => START_JD + s.t / 24
@@ -51,7 +52,7 @@ const targetOf = (sys: string, dest: string, edge: Vec | undefined, t0: number) 
 const angle = (p: Vec) => Math.atan2(p[1], p[0])
 const wrap = (x: number) => x - 2 * Math.PI * Math.round(x / 2 / Math.PI)
 /** Fixes the side on which the flight goes round the star: the short one at the planned arrival. Then it walks back in time to learn how fast the two ends turn against each other. */
-function aim(sys: string, from: From, dest: string, edge: Vec | undefined, hours: number): From {
+export function aim(sys: string, from: From, dest: string, edge: Vec | undefined, hours: number): From {
   const to = from.t + hours, target = targetOf(sys, dest, edge, from.t), raw = (t: number) => angle(target(t)) - angle(free(sys, from, t))
   const turn = wrap(raw(to)), n = Math.max(2, Math.ceil(hours / 120))
   let back = turn
@@ -82,7 +83,7 @@ export function plan(s: State, dest: string, mode: Mode): Plan | null {
   let minSun = Infinity, maxSun = 0
   for (let k = 0; k <= 16; k++) { const h = r.hours * k / 16, d = len(wayPoint(s.sys, from, dest, edge, share(h, r.hours, r.ta), s.t + h)); minSun = Math.min(minSun, d); maxSun = Math.max(maxSun, d) }
   const end = len(wayPoint(s.sys, from, dest, edge, 1, s.t + r.hours))
-  return { dest, mode, from, edge, hours: r.hours, ta: r.ta, peak: r.peak, au: r.au, fuel: mode === 'drift' ? 0 : Math.max(0.5, Math.ceil(r.peak * m.f * massFactor(s) * 10) / 10), minSun, maxSun, light: STAR[s.sys].lum / end ** 2 }
+  return { dest, mode, from, edge, hours: r.hours, ta: r.ta, peak: r.peak, au: r.au, fuel: mode === 'drift' ? 0 : Math.max(0.5, Math.ceil(r.peak * m.f * massFactor(s) * (talent(s, 'gentle') ? 0.88 : 1) * 10) / 10), minSun, maxSun, light: STAR[s.sys].lum / end ** 2 }
 }
 export const shipPos = (f: Flight, t: number): Vec => f.kind === 'needle' ? f.from.pos : wayPoint(f.sys, f.from, f.dest, f.edge, share(f.prog, f.total, f.ta), t)
 export const starDistance = (a: string, b: string) => len(sub(STAR[a].p as Vec, STAR[b].p as Vec))

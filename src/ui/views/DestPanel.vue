@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { bodiesOf, BODIES, landingCost, STAR, STARS } from '../../engine/bodies'
+import { bodiesOf, BODIES, landingCost, SKY, STAR, STARS } from '../../engine/bodies'
 import { alive, daysLeft } from '../../engine/core'
-import { EDGE, needleHelium, needleHours, plan, starDistance } from '../../engine/flight'
+import { EDGE, needleHours, plan, starDistance } from '../../engine/flight'
 import { ambient, demandAt, depart, jump, jumpError, launchProbe, MINE_CERT, PROBE, probeTime, setMining, siteRange, sitesOf, supplyAt } from '../../engine/game'
+import { askHarbour, HARBOUR, harbourError, LIGHT, lightError, startLight } from '../../engine/game'
+import { chain, jumpCost, knows, lessonOf, PAGE_HOURS } from '../../engine/skies'
 import { len, needleEdge, posAU, sub } from '../../engine/orbits'
 import { NEEDLE_KWH, ready } from '../../engine/modules'
 import { jd } from '../../engine/flight'
@@ -41,8 +43,12 @@ function go() { const s = game(), e = depart(s, ui.body!, chosen.value!.mode); i
 function send() { const e = launchProbe(game(), ui.body!); if (e) toast(t('err.' + e)); touch() }
 function dig(i: number) { const s = game(), e = setMining(s, s.mining === i ? null : i); if (e) toast(t('err.' + e)); touch() }
 function stitch() { const e = jump(game(), ui.star!); if (e) { toast(t('err.' + e)); return } ui.tab = 'now'; touch(); run(true) }
+/** The star outside, as a place to work on: its page, its lighthouse and a second village. */
+const here = computed(() => { void ui.v; const s = game(); return { page: s.pages.includes(s.sys), part: Math.min(99, Math.floor((s.survey[s.sys] ?? 0) / PAGE_HOURS * 100)), k: lessonOf(s.sys), light: lightError(s), harbour: harbourError(s), chain: chain(s), lit: s.lights.includes(s.sys) } })
+const said = (e: string | null) => { if (e) toast(t('err.' + e)); touch() }
 const charge = computed(() => { void ui.v; const m = game().mods.find((m) => m.k === 'needle' && !m.build); return m ? m.charge / NEEDLE_KWH : null })
 const probeErr = computed(() => { void ui.v; const s = game(); return !ready(s, 'probes').length ? 'noBay' : s.res.parts < PROBE.parts ? 'noParts' : s.res.fuel < PROBE.fuel ? 'noFuel' : null })
+const SKYICON: Record<string, string> = { flare: 'radiation', dust: 'alert', quiet: 'check', poor: 'metals', rich: 'metals', bright: 'sun', dead: 'energy', plain: 'check' }
 const lightText = (l: number) => short(l * 100) + '%'
 </script>
 <template>
@@ -57,13 +63,16 @@ const lightText = (l: number) => short(l * 100) + '%'
         <div><dt>{{ t('bright') }}</dt><dd>{{ t('ofSun', { n: short(star.lum) }) }}</dd></div>
       </dl>
       <p v-if="has('fact.s.' + star.id)">{{ t('fact.s.' + star.id) }}</p>
+      <template v-if="star.id !== 'sol'"><h3>{{ t('hereIs') }}</h3><ul class="check"><li v-for="k in SKY[star.id] ?? ['plain']" :key="k"><Icon :n="SKYICON[k]" />{{ t('sky.' + k) }}</li></ul><p class="dim">{{ t('skyMark') }}</p>
+        <p v-if="game().pages.includes(star.id)" class="here"><Icon n="check" />{{ t('pageDone', { gain: '@gain.' + lessonOf(star.id) }) }}</p><p v-else-if="knows(game(), lessonOf(star.id))">{{ t('pageHad') }}</p><p v-else>{{ t('pageWill', { gain: '@gain.' + lessonOf(star.id) }) }}</p>
+        <p v-if="game().lights.includes(star.id)" class="here"><Icon n="sun" />{{ chain(game(), star.id) === null ? t('lightLone') : t('lightOn', { n: num(chain(game(), star.id)!, 1) }) }}</p></template>
       <template v-if="star.id !== 'sol'">
         <h3>{{ t('worlds') }}</h3>
         <p v-if="!star.planets.length" class="dim">{{ t('noWorlds') }}</p>
         <ul v-else class="rows"><li v-for="p in star.planets" :key="p.n"><b>{{ p.n }}</b><span>{{ short(p.a) }} {{ t('auUnit') }}</span><span>{{ p.rad ? t('earths', { n: num(p.rad, 1) }) : '' }}</span><span>{{ t('lightThere') }}: {{ lightText(star.lum / p.a ** 2) }}</span></li></ul>
       </template>
       <template v-if="star.id !== game().sys">
-        <p class="cost"><Icon n="needle" />{{ t('stitchCost', { h: needleHelium(starDistance(game().sys, star.id)), d: Math.round(needleHours(starDistance(game().sys, star.id)) / 24) }) }}</p>
+        <p class="cost"><Icon n="needle" />{{ t('stitchCost', { h: jumpCost(game(), star.id), d: Math.round(needleHours(starDistance(game().sys, star.id)) / 24) }) }}</p>
         <ul class="check"><li :class="dark.a < dark.b ? 'bad' : 'good'"><Icon n="energy" />{{ t('powerIn', { a: Math.round(dark.a), b: Math.round(dark.b) }) }}<template v-if="dark.a < dark.b"> {{ t('powerInBad') }}</template></li>
           <li :class="dark.bad.length ? 'bad' : 'good'"><Icon :n="dark.bad.length ? 'alert' : 'check'" />{{ dark.bad.length ? t('supBad', { list: names(dark.bad) }) : t('supOk') }}</li></ul>
         <button class="main" :disabled="!!jumpError(game(), star.id)" @click="stitch">{{ t('stitch') }}</button>
@@ -72,7 +81,7 @@ const lightText = (l: number) => short(l * 100) + '%'
       </template>
     </section>
     <section v-else class="pad"><h2>{{ t('mapStars') }}</h2>
-      <ul class="picks"><li v-for="n in near" :key="n.x.id"><button @click="ui.star = n.x.id"><b>{{ n.x.name }}</b><span>{{ t('ly', { n: num(n.d, 1) }) }}</span><small>{{ n.x.type }}<template v-if="n.x.planets.length">, {{ t('worlds').toLowerCase() }}: {{ n.x.planets.length }}</template></small></button></li></ul>
+      <ul class="picks"><li v-for="n in near" :key="n.x.id"><button @click="ui.star = n.x.id"><b>{{ n.x.name }}</b><span>{{ t('ly', { n: num(n.d, 1) }) }}</span><small><template v-if="game().pages.includes(n.x.id)">{{ t('atlas') }} ✓ </template><template v-if="game().lights.includes(n.x.id)">{{ t('light') }} ✓ </template>{{ n.x.type }}<template v-if="n.x.planets.length">, {{ t('worlds').toLowerCase() }}: {{ n.x.planets.length }}</template></small></button></li></ul>
     </section>
   </template>
   <!-- One place -->
@@ -121,7 +130,21 @@ const lightText = (l: number) => short(l * 100) + '%'
     </template>
   </section>
   <!-- List -->
-  <section v-else class="pad"><h2>{{ t('places') }}</h2>
+  <section v-else class="pad">
+    <template v-if="game().sys !== 'sol' && !game().flight">
+      <h2>{{ STAR[game().sys].name }}</h2><button class="flip" @click="ui.stars = true; ui.star = game().sys">{{ t('hereIs') }}</button>
+      <h3>{{ t('pageHere') }} <Mark k="invented" /></h3>
+      <p v-if="here.page" class="here"><Icon n="check" />{{ t('pageDone', { gain: '@gain.' + here.k }) }}</p>
+      <template v-else><p>{{ t('progress', { n: here.part }) }}. {{ t('pageHow') }}</p></template>
+      <h3>{{ t('light') }} <Mark k="invented" /></h3>
+      <p v-if="game().lamp" class="here"><Icon n="build" />{{ t('lightWork', { n: Math.floor(game().lamp!.done / game().lamp!.need * 100) }) }}</p>
+      <p v-else-if="here.lit" class="here"><Icon n="sun" />{{ here.chain === null ? t('lightLone') : t('lightOn', { n: num(here.chain, 1) }) }}</p>
+      <template v-else><p>{{ t('lightAbout') }}</p><button :disabled="!!here.light" @click="said(startLight(game()))"><Icon n="sun" />{{ t('lightBuild') }}<small>{{ t('lightCost', { a: LIGHT.metals, b: LIGHT.parts }) }}</small></button><p v-if="here.light" class="dim">{{ t('err.' + here.light) }}</p></template>
+      <h3>{{ t('harbour') }} <Mark k="invented" /></h3>
+      <p v-if="game().harbour">{{ t('harbourIs', { body: '@body.' + game().harbour!.body }) }}</p>
+      <template v-else><p>{{ t('harbourAbout') }}</p><button :disabled="!!here.harbour" @click="said(askHarbour(game()))"><Icon n="crew" />{{ t('harbourBuild') }}<small>{{ t('harbourCost', { a: HARBOUR.metals, b: HARBOUR.parts, c: HARBOUR.food }) }}</small></button><p v-if="here.harbour" class="dim">{{ t('err.' + here.harbour) }}</p></template>
+    </template>
+    <h2>{{ t('places') }}</h2>
     <ul class="picks">
       <template v-for="(p, i) in places" :key="p.b.id">
         <li v-if="p.b.id !== game().at || true" :class="{ gap: i > 0 && places[i - 1].b.group !== p.b.group, moon: !!p.b.parent }"><button @click="ui.body = p.b.id"><i :style="{ background: p.b.color }" /><b>{{ bodyName(p.b.id) }}</b><span>{{ p.b.id === game().at ? t('thisPlace') : p.hours ? span(p.hours) : '' }}</span><small>{{ p.b.sites.map((x) => t('res.' + x.k).toLowerCase()).join(', ') || t('noSites') }}. {{ t('sunlight') }}: {{ lightText(p.light) }}</small></button></li>

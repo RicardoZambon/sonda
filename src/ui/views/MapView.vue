@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { bodiesOf, BODIES, STAR, STARS } from '../../engine/bodies'
 import { jd, plan, share, wayPoint, EDGE, starDistance } from '../../engine/flight'
 import { add, len, needleEdge, posAU, sub, type Vec } from '../../engine/orbits'
-import { NEEDLE_LY } from '../../engine/modules'
+import { reachOf } from '../../engine/skies'
 import type { Mode, State } from '../../engine/types'
 import { bodyName, num, t } from '../i18n'
 import { game, ui } from '../store'
@@ -95,10 +95,13 @@ function system(c: CanvasRenderingContext2D, s: State, w: number, h: number, tim
 function stars(c: CanvasRenderingContext2D, s: State, w: number, h: number) {
   const o = STAR[s.sys].p, cy = Math.cos(sky.yaw), sy = Math.sin(sky.yaw), cp = Math.cos(sky.pitch), sp = Math.sin(sky.pitch)
   const P = (x: number, y: number, z: number) => { const a = x * cy - y * sy, b = x * sy + y * cy; return { x: w / 2 + a * sky.k, y: h / 2 + (b * sp - z * cp) * sky.k, d: b * cp + z * sp } }
-  placed.length = 0
+  placed.length = 0; const NEEDLE_LY = reachOf(s)
   for (const r of [NEEDLE_LY / 2, NEEDLE_LY]) { c.beginPath(); for (let i = 0; i <= 80; i++) { const q = P(Math.cos(i / 80 * 6.2832) * r, Math.sin(i / 80 * 6.2832) * r, 0); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y) } c.strokeStyle = r === NEEDLE_LY ? 'rgba(189,176,255,.5)' : 'rgba(148,184,255,.15)'; c.setLineDash(r === NEEDLE_LY ? [2, 6] : []); c.lineWidth = 1.4; c.stroke(); c.setLineDash([]) }
   const all = STARS.map((st) => ({ st, ...P(st.p[0] - o[0], st.p[1] - o[1], st.p[2] - o[2]), foot: P(st.p[0] - o[0], st.p[1] - o[1], 0) })).sort((a, b) => b.d - a.d), pick = all.find((a) => a.st.id === ui.star)
   if (pick) { const a = P(0, 0, 0); stitches(c, [[a.x, a.y], [pick.x, pick.y]], INK.cream) }
+  // Threads between lighthouses that reach each other.
+  const lit = all.filter((a) => a.st.id === 'sol' || s.lights.includes(a.st.id))
+  for (const a of lit) for (const b of lit) if (a.st.id < b.st.id && starDistance(a.st.id, b.st.id) <= 10) stitches(c, [[a.x, a.y], [b.x, b.y]], INK.amber, 1.8)
   for (const a of all) {
     const near = starDistance(s.sys, a.st.id) <= NEEDLE_LY, here = a.st.id === s.sys, sel = a.st.id === ui.star, r = Math.max(2.4, Math.min(8, 3.4 + Math.log10(a.st.lum + 1e-4) * 1.3)), col = starColor(a.st.type)
     c.globalAlpha = near ? 1 : 0.42
@@ -106,6 +109,8 @@ function stars(c: CanvasRenderingContext2D, s: State, w: number, h: number) {
     const g = c.createRadialGradient(a.x, a.y, 0, a.x, a.y, r * 3); g.addColorStop(0, col); g.addColorStop(1, col + '00'); c.fillStyle = g; c.fillRect(a.x - r * 3, a.y - r * 3, r * 6, r * 6); c.beginPath(); c.arc(a.x, a.y, r, 0, 7); c.fillStyle = col; c.fill()
     if (a.st.planets.length) { c.beginPath(); c.ellipse(a.x, a.y, r + 5, (r + 5) * 0.4, -0.4, 0, 7); c.strokeStyle = 'rgba(246,234,208,.6)'; c.lineWidth = 1; c.stroke() }
     if (sel || here) { c.beginPath(); c.arc(a.x, a.y, r + 7, 0, 7); c.strokeStyle = here ? INK.amber : INK.cream; c.lineWidth = 2; c.stroke() }
+    if (s.lights.includes(a.st.id)) icon(c, 'sun', a.x, a.y - r - 12, 15, INK.amber, 2)
+    if (s.pages.includes(a.st.id)) { c.beginPath(); c.arc(a.x, a.y, r + 3.5, 0, 7); c.strokeStyle = INK.mint; c.lineWidth = 1.6; c.stroke() }
     hits.push({ id: '*' + a.st.id, x: a.x, y: a.y, r: r + 3 })
   }
   for (const a of all.slice().sort((x, y) => Number(y.st.id === ui.star || y.st.id === s.sys) - Number(x.st.id === ui.star || x.st.id === s.sys) || starDistance(s.sys, x.st.id) - starDistance(s.sys, y.st.id))) { c.globalAlpha = starDistance(s.sys, a.st.id) <= NEEDLE_LY ? 1 : 0.5; label(c, a.st.name, a.x, a.y, INK.cream, 12) }

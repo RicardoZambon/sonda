@@ -20,6 +20,15 @@ export interface Body {
 }
 export interface Star { id: string; name: string; type: string; mass: number; lum: number; mag: number; ly: number; src: string; p: number[]; planets: { n: string; a: number; per: number; rad: number | null; m: number | null; min: boolean; tr: boolean; year: number | null }[] }
 
+/** What makes a star special for a ship. The traits are real, the size of each effect is chosen for the game. */
+export type SkyKind = 'flare' | 'dust' | 'quiet' | 'poor' | 'rich' | 'bright' | 'dead'
+export const SKY: Record<string, SkyKind[]> = {
+  proxima: ['flare'], wolf359: ['flare'], uvceti: ['flare'], ross154: ['flare'], ross248: ['flare'], yzceti: ['flare'], kruger60: ['flare'],
+  eri: ['dust'], tauceti: ['dust', 'poor'], gl581: ['dust'], hd20794: ['dust', 'poor'],
+  barnard: ['quiet', 'poor'], ross128: ['quiet'], teegarden: ['quiet'], lac9352: ['quiet'], kapteyn: ['poor'],
+  gl876: ['rich'], hd219134: ['rich'], maanen: ['dead', 'rich'], sirius: ['bright'], procyon: ['bright'], altair: ['bright'],
+}
+const metal = (sys: string) => SKY[sys]?.includes('rich') ? 1.6 : SKY[sys]?.includes('poor') ? 0.45 : SKY[sys]?.includes('dust') ? 1.3 : 1
 export const AU_KM = 149597870.7
 export const STARS: Star[] = [
   { id: 'sol', name: 'Sol', type: 'G2 V', mass: 1, lum: 1, mag: -26.7, ly: 0, src: 'iau', p: [0, 0, 0], planets: [] },
@@ -90,12 +99,13 @@ function exoSites(rad: number, flux: number): SiteSpec[] {
   if (flux > 3) return [S('metals', 'invented', 140, 300, 1.3)]
   return [S('ice', 'invented', 120, 260, 1), S('metals', 'invented', 70, 160, 0.9)]
 }
+const scale = (l: SiteSpec[], k: number) => l.map((x) => x.k === 'metals' ? { ...x, lo: Math.round(x.lo * k), hi: Math.round(x.hi * k) } : x)
 for (const st of STARS.slice(1)) {
   for (const p of st.planets) {
     const flux = st.lum / p.a ** 2, rad = p.rad ?? 1.5
     BODIES[`${st.id}/${p.n}`] = {
       id: `${st.id}/${p.n}`, sys: st.id, parent: null, kind: 'planet', name: [`${st.name} ${p.n}`, `${st.name} ${p.n}`], r: rad * 6371, g: p.m && p.rad ? p.m / p.rad ** 2 : null, a: p.a, per: p.per,
-      sites: exoSites(rad, flux), rad: flux > 8 ? 0.3 : 0, group: st.id, color: rad > 6 ? '#dcb48c' : rad > 2.2 ? '#8fb7d6' : flux > 3 ? '#cf7f5c' : flux > 0.2 ? '#8fc0a0' : '#c5d3dc',
+      sites: scale(exoSites(rad, flux), metal(st.id)), rad: flux > 8 ? 0.3 : 0, group: st.id, color: rad > 6 ? '#dcb48c' : rad > 2.2 ? '#8fb7d6' : flux > 3 ? '#cf7f5c' : flux > 0.2 ? '#8fc0a0' : '#c5d3dc',
       star: { min: p.min, tr: p.tr, m: p.m, rad: p.rad, year: p.year }, mark: 'known',
     }
   }
@@ -103,7 +113,7 @@ for (const st of STARS.slice(1)) {
   const last = st.planets.at(-1)?.a ?? 0, a = Math.max(Math.sqrt(st.lum) * 3.2, last * 1.6, 0.25)
   BODIES[`${st.id}/x`] = {
     id: `${st.id}/x`, sys: st.id, parent: null, kind: 'field', name: [`Campo de gelo de ${st.name}`, `${st.name} ice field`], r: 40, g: 0.001, a, per: 365.25 * Math.sqrt(a ** 3 / st.mass),
-    sites: [S('ice', 'invented', 160, 300, 1.1), S('metals', 'invented', 50, 120, 0.7), S('helium', 'invented', 13, 22, 0.4)], rad: 0, group: st.id, color: '#9fb0c8', mark: 'invented',
+    sites: scale([S('ice', 'invented', 160, 300, 1.1), S('metals', 'invented', 50, 120, 0.7), S('helium', 'invented', 13, 22, 0.4)], metal(st.id)), rad: 0, group: st.id, color: '#9fb0c8', mark: 'invented',
   }
 }
 /** Above 0.3 g every trip down burns fuel, unless the crew goes there for fuel. */

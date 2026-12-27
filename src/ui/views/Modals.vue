@@ -5,7 +5,7 @@ import { answer, canGo } from '../event'
 import { alive } from '../../engine/core'
 import { BODIES } from '../../engine/bodies'
 import { bodyName, date, has, km, lang, num, t } from '../i18n'
-import { exportText, game, leave, loadFrom, loadText, playing, readSlots, saveTo, toast, touch, ui } from '../store'
+import { exportText, game, leave, loadFrom, loadText, playing, readSlots, saveTo, toast, told, touch, ui } from '../store'
 import { open } from '../actions'
 import Icon from '../Icon.vue'
 import Mark from '../Mark.vue'
@@ -20,7 +20,7 @@ const stats = computed(() => { const s = game(); return [[t('statCrew'), num(ali
 const years = computed(() => num(game().t / 8766, 1))
 const facts = Object.values(BODIES).filter((b) => b.sys === 'sol' && has('fact.' + b.id))
 function download() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportText()], { type: 'application/json' })); a.download = `sonda-${Math.floor(game().t / 24)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
-async function read(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (f && !loadText(await f.text())) toast(t('badFile')) }
+async function read(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (f) told(loadText(await f.text())) }
 function save(id: string) { toast(t(saveTo(id) ? 'saved' : 'loadFail')); touch() }
 </script>
 <template>
@@ -33,11 +33,12 @@ function save(id: string) { toast(t(saveTo(id) ? 'saved' : 'loadFail')); touch()
       <template v-else-if="kind === 'result'"><p class="big">{{ t(ui.result!.k, ui.result!.p) }}</p><button class="main" @click="ui.result = null; touch()">{{ t('goOn') }}</button></template>
       <template v-else-if="kind === 'welcome'"><h2>{{ t('welcome') }}</h2><p>{{ t('welcomeB') }}</p><button class="main" @click="ui.modal = null; ui.tab = 'now'; open('map')">{{ t('openMap') }}</button><button @click="ui.modal = null">{{ t('close') }}</button></template>
       <template v-else-if="kind === 'won'"><h2>{{ t('wonT') }}</h2><p>{{ t('wonB', { ship: game().ship, body: '@body.' + game().at, years }) }}</p><dl class="facts"><div v-for="[a, b] in stats" :key="a"><dt>{{ a }}</dt><dd>{{ b }}</dd></div></dl><button class="main" @click="ui.modal = null">{{ t('wonGo') }}</button></template>
+      <template v-else-if="kind === 'won2'"><h2>{{ t('won2T') }}</h2><p>{{ t('won2B', { ship: game().ship, body: '@body.' + game().harbour!.body, years }) }}</p><dl class="facts"><div v-for="[a, b] in stats" :key="a"><dt>{{ a }}</dt><dd>{{ b }}</dd></div></dl><button class="main" @click="ui.modal = null">{{ t('wonGo') }}</button></template>
       <template v-else-if="kind === 'over'"><h2>{{ t('overT') }}</h2><p>{{ t('overB', { ship: game().ship, years, km: km(game().stats.km), cause: '@cause.' + over!.cause }) }}</p><h3>{{ t('overHint') }}</h3><p>{{ t('hint.' + over!.cause) }}</p><dl class="facts"><div v-for="[a, b] in stats" :key="a"><dt>{{ a }}</dt><dd>{{ b }}</dd></div></dl><button class="main" @click="leave()">{{ t('new') }}</button></template>
       <template v-else-if="kind === 'menu'">
         <h2>{{ t('options') }}<button class="x" :aria-label="t('close')" @click="ui.modal = null"><Icon n="close" /></button></h2>
         <h3>{{ t('saves') }}</h3>
-        <ul class="saves"><li v-for="x in slots" :key="x.id"><span><b>{{ x.id === 'auto' ? t('autosave') : t('slot', { n: x.id }) }}</b><small>{{ x.s ? `${x.s.ship}, ${date(x.s.t)}` : t('emptySlot') }}</small></span><button v-if="x.id !== 'auto'" :disabled="!!game().over" @click="save(x.id)">{{ t('save') }}</button><button :disabled="!x.s" @click="loadFrom(x.id) || toast(t('loadFail'))">{{ t('load') }}</button></li></ul>
+        <ul class="saves"><li v-for="x in slots" :key="x.id"><span><b>{{ x.id === 'auto' ? t('autosave') : t('slot', { n: x.id }) }}</b><small>{{ x.s ? `${x.s.ship}, ${date(x.s.t)}` : x.err ? t('saveBad', { why: '@load.' + x.err }) : t('emptySlot') }}<template v-if="x.old">. {{ t('saveOld') }}</template></small></span><button v-if="x.id !== 'auto'" :disabled="!!game().over" @click="save(x.id)">{{ t('save') }}</button><button :disabled="!x.s" @click="told(loadFrom(x.id))">{{ t('load') }}</button></li></ul>
         <p class="acts"><button @click="download">{{ t('exportFile') }}</button><button @click="file!.click()">{{ t('importFile') }}</button><input ref="file" type="file" accept=".json,application/json" hidden @change="read"></p>
         <h3>{{ t('options') }}</h3>
         <label class="tick"><input v-model="ui.sound" type="checkbox"><span>{{ t('sound') }}</span></label><label class="tick"><input v-model="ui.calm" type="checkbox"><span>{{ t('motion') }}</span></label>

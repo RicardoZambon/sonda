@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { alive, tie } from '../../engine/core'
 import { moodTarget } from '../../engine/crew'
 import { openTasks, order } from '../../engine/game'
+import { partnerOf } from '../../engine/village'
 import { SKILLS, type Task } from '../../engine/types'
 import { num, signed, t, upper } from '../i18n'
 import { doing, why } from '../person'
@@ -24,8 +25,12 @@ const same = (o: Omit<Task, 'why'>) => p.value.order?.k === o.k && p.value.order
   <section v-if="p" class="pad">
     <button class="back" @click="ui.person = null">{{ t('back') }}</button>
     <div class="head"><Face :look="p.look" :s="58" /><div><h2>{{ p.name }}</h2><p>{{ t('job.' + p.job) }}, {{ t('from', { home: p.home }) }}. {{ upper(t('trait.' + p.trait)) }}.</p></div></div>
-    <p v-if="!p.alive" class="dim">{{ t('died', { n: Math.floor((p.died?.t ?? 0) / 24) + 1, cause: '@cause.' + p.died?.cause }) }}</p>
-    <template v-else>
+    <p v-if="p.talent" class="here"><Icon n="check" />{{ t('master') }}: {{ t('talent.' + p.talent).toLowerCase() }}, {{ t('talentAbout.' + p.talent) }}.</p>
+    <p v-if="p.alive && partnerOf(game(), p)">{{ t('partner', { who: partnerOf(game(), p)!.name }) }}</p>
+    <p v-if="p.rescued" class="dim">{{ t('rescuedOne', { g: p.g }) }}</p>
+    <p v-if="p.left" class="dim">{{ t('leftBehind', { body: '@body.' + p.left.body }) }}</p>
+    <p v-if="p.died" class="dim">{{ t('died', { n: Math.floor((p.died?.t ?? 0) / 24) + 1, cause: '@cause.' + p.died?.cause }) }}</p>
+    <template v-if="p.alive">
       <p class="says"><b>{{ doing(game(), p) }}</b><span>{{ why(p) }}</span></p>
       <p v-for="c in p.conds" :key="c.k" :class="c.sev > 25 ? 'warn' : 'dim'"><Icon :n="c.k" />{{ t('cond.' + c.k) }}: {{ Math.round(c.sev) }}%</p>
       <dl class="meters"><div><dt>{{ t('health') }}</dt><dd><Bar :v="p.health" :bad="p.health < 50" />{{ Math.round(p.health) }}</dd></div><div><dt>{{ t('rest') }}</dt><dd><Bar :v="100 - p.fatigue" :bad="p.fatigue > 80" />{{ Math.round(100 - p.fatigue) }}</dd></div><div><dt>{{ t('mood') }}</dt><dd><Bar :v="p.mood" :bad="p.mood < 36" />{{ Math.round(p.mood) }}</dd></div></dl>

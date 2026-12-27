@@ -25,7 +25,7 @@ export function net(s: State, r: Res): number {
   for (const c in s.flow[r] ?? {}) if (!ONCE.has(c)) n += s.flow[r][c]
   return n
 }
-const ONCE = new Set(['gift', 'build', 'depart', 'probe', 'event', 'needle', 'breach', 'scrap'])
+const ONCE = new Set(['gift', 'build', 'depart', 'probe', 'event', 'needle', 'breach', 'scrap', 'light'])
 export const daysLeft = (s: State, r: Res) => { const n = net(s, r); return n < -1e-3 ? s.res[r] / -n : Infinity }
 export function log(s: State, k: string, p: Log['p'] = {}, lv: Log['lv'] = 0) {
   s.log.push({ t: s.t, k, p, lv })

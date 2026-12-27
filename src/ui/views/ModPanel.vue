@@ -3,9 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { alive } from '../../engine/core'
 import { bedOf } from '../../engine/events'
 import { canGoOut } from '../../engine/crew'
-import { light, loadOf, openTasks, order, scrap, scrapError, solarOut, SPEC, toggle } from '../../engine/game'
-import { isOuter, near, paths, REACTOR_KW, NEEDLE_KWH, walk, works } from '../../engine/modules'
+import { light, loadOf, openTasks, order, reactorKw, scrap, scrapError, solarOut, SPEC, toggle } from '../../engine/game'
+import { isOuter, near, paths, NEEDLE_KWH, walk, works } from '../../engine/modules'
+import { LINKS, linksOf } from '../../engine/village'
 import type { TaskKind } from '../../engine/types'
+import { hints } from '../hints'
 import { num, t } from '../i18n'
 import { doing, skillFor } from '../person'
 import { game, toast, touch, ui } from '../store'
@@ -19,17 +21,17 @@ watch(() => ui.mod, () => (sure.value = false))
 const info = computed(() => {
   void ui.v; const s = game(), x = m.value; if (!x) return null
   const n = near(s, x), l = light(s), nb: string[] = [], live = paths(s).live.has(x.id)
-  if (x.k === 'quarters') { if (n.some((q) => SPEC[q.k].noisy && works(q))) nb.push('noise'); if (n.some((q) => q.k === 'greenhouse')) nb.push('garden') }
-  if (x.k === 'greenhouse' && n.some((q) => q.k === 'water')) nb.push('wet')
+  for (const l of linksOf(s, x)) nb.push(l.k)
   if (!isOuter(x) && n.some((q) => q.k === 'storage')) nb.push('shield')
   if (n.some((q) => q.k === 'reactor' && !q.build)) nb.push('hot')
   const d = Math.min(9, ...s.mods.filter((q) => (q.k === 'workshop' || q.k === 'storage') && !q.build).map((q) => walk(s, q.id, x.id))); if (d <= 1) nb.push('near'); else if (d >= 4) nb.push('far')
-  const make = x.k === 'solar' ? solarOut(s, x, l) : x.k === 'reactor' && works(x) && !x.off ? REACTOR_KW : 0
+  const make = x.k === 'solar' ? solarOut(s, x, l) : x.k === 'reactor' && works(x) && !x.off ? reactorKw(s) : 0
   const job: TaskKind | null = x.build ? 'build' : x.fault ? (isOuter(x) && !canGoOut(s) ? null : 'fix') : x.k === 'greenhouse' && x.tend < 90 ? 'tend' : x.k === 'lab' && works(x) ? 'study' : x.cond < 95 ? 'maintain' : openTasks(s).some((o) => o.k === 'craft' && o.mod === x.id) ? 'craft' : null
   const crew = alive(s).filter((p) => !p.critical).sort((a, b) => job ? b.skills[skillFor(job)] - a.skills[skillFor(job)] : 0)
   return { nb, live, make, use: loadOf(s, x, l), job, crew, here: alive(s).filter((p) => p.at === x.id), beds: x.k === 'quarters' ? alive(s).filter((p) => bedOf(s, p) === x) : [], err: scrapError(s, x.id) }
 })
 function send(id: number) { const s = game(), e = order(s, id, { k: info.value!.job!, mod: m.value!.id }); if (e) toast(t('err.' + e)); else { sound.play('tap'); toast(t('ordered', { who: s.crew.find((p) => p.id === id)!.name })) } touch() }
+const BAD = ['hot', 'far', ...LINKS.filter((l) => !l.good).map((l) => l.k)]
 function flip() { toggle(game(), m.value!.id); sound.play('tap'); touch() }
 function remove() { if (!sure.value) { sure.value = true; return } const e = scrap(game(), m.value!.id); if (e) toast(t('err.' + e)); else ui.mod = null; touch() }
 </script>
@@ -50,7 +52,7 @@ function remove() { if (!sure.value) { sure.value = true; return } const e = scr
       <h3>{{ t('orderTo') }}: {{ t('order.' + info.job).toLowerCase() }}</h3>
       <ul class="crew send"><li v-for="p in info.crew" :key="p.id"><button :class="{ on: p.order?.mod === m.id }" @click="send(p.id)"><Face :look="p.look" :s="30" /><span><b>{{ p.name }}</b><em>{{ doing(game(), p) }}</em></span><small>{{ t('skill.' + skillFor(info.job)) }} {{ num(p.skills[skillFor(info.job)], 1) }}</small></button></li></ul>
     </template>
-    <template v-if="!isOuter(m)"><h3>{{ t('neighbours') }}</h3><ul class="nb"><li v-for="k in info.nb" :key="k" :class="['noise', 'hot', 'far'].includes(k) ? 'bad' : 'good'"><Icon :n="['noise', 'hot', 'far'].includes(k) ? 'minus' : 'plus'" :s="16" />{{ t('nb.' + k) }}</li><li v-if="!info.nb.length" class="dim">{{ t('nb.none') }}</li></ul></template>
+    <template v-if="!isOuter(m)"><h3>{{ t('neighbours') }}</h3><ul class="nb"><li v-for="k in info.nb" :key="k" :class="BAD.includes(k) ? 'bad' : 'good'"><Icon :n="BAD.includes(k) ? 'minus' : 'plus'" :s="16" />{{ t('nb.' + k) }}</li><li v-if="!info.nb.length" class="dim">{{ t('nb.none') }}</li></ul><p v-if="m.mute" class="dim">{{ t('padded') }}</p><p v-if="hints(m.k)" class="dim">{{ hints(m.k) }}</p></template>
     <div v-if="!SPEC[m.k].fixed" class="acts"><button v-if="!m.build" @click="flip"><Icon n="saving" />{{ t(m.off ? 'turnOn' : 'turnOff') }}</button><button :disabled="!!info.err" :title="info.err ? t('err.' + info.err) : ''" :class="{ danger: sure }" @click="remove"><Icon n="close" />{{ t(sure ? 'scrapAsk' : 'scrap') }}</button></div>
   </section>
 </template>

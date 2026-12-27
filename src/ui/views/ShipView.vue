@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { build, SPEC } from '../../engine/game'
 import { isOuter, mod, near, paths, W, H, placeError } from '../../engine/modules'
+import { preview } from '../../engine/village'
 import type { Kind, Person, State, TaskKind } from '../../engine/types'
 import { t } from '../i18n'
 import { blocked, game, toast, touch, ui } from '../store'
@@ -66,6 +67,7 @@ function draw(now: number) {
   if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr); fit(true) }
   const e = 1 - Math.exp(-dt * 7); cam.k += (cam.tk - cam.k) * e; cam.ox += (cam.tx - cam.ox) * e; cam.oy += (cam.ty - cam.oy) * e
   move(s, dt)
+  if (at.value !== (hover ?? '')) at.value = hover ?? ''
   const c = el.getContext('2d')!, v: View = { w, h, k: cam.k, ox: cam.ox, oy: cam.oy, t: now / 1000, calm: ui.calm, mod: ui.mod, person: ui.person, hover, place: ui.place, dpr, nobody: t('nobody'), names }
   c.setTransform(dpr, 0, 0, dpr, 0, 0); drawSky(c, s, v); drawShip(c, s, v, actors); drawMarks(c, s, v, actors)
 }
@@ -92,6 +94,8 @@ function zoom(f: number, at?: { x: number; y: number }) {
   const w = box.value!.clientWidth, h = box.value!.clientHeight, p = at ?? { x: w / 2, y: h / 2 }, k = Math.max(0.3, Math.min(3.5, cam.tk * f)), q = k / cam.tk
   cam.tx = p.x - (p.x - cam.tx) * q; cam.ty = p.y - (p.y - cam.ty) * q; cam.tk = k; cam.free = true
 }
+const at = ref('')
+const say = computed(() => { void ui.v; const c = at.value.split(',').map(Number); return ui.place && c.length === 2 && !placeError(game(), ui.place, c[0], c[1]) ? preview(game(), ui.place, c[0], c[1]) : [] })
 function put(x: number, y: number) {
   const s = game()
   const err = build(s, ui.place!, x, y)
@@ -136,6 +140,6 @@ function up(e: PointerEvent) {
       <button :aria-label="t('zoomOut')" @click="zoom(0.77)"><Icon n="minus" /></button>
       <button :aria-label="t('center')" @click="fit()"><Icon n="center" /></button>
     </div>
-    <div v-if="ui.place" class="placing"><span>{{ t('placeHelp', { mod: '@mod.' + ui.place }) }}</span><button @click="ui.place = null">{{ t('cancel') }}</button></div>
+    <div v-if="ui.place" class="placing"><span>{{ t('placeHelp', { mod: '@mod.' + ui.place }) }} <small v-if="say.length"><template v-for="x in say" :key="x.k">{{ x.good ? '+' : '−' }} {{ t('nb.' + x.k) }}. </template></small><small v-else>{{ t('placeSigns') }}</small></span><button @click="ui.place = null">{{ t('cancel') }}</button></div>
   </div>
 </template>

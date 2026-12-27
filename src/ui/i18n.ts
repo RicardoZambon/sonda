@@ -4,8 +4,9 @@ import { CORE } from './text/core'
 import { FACTS } from './text/facts'
 import { STORY } from './text/story'
 import { UI } from './text/ui'
+import { VILLAGE } from './text/village'
 
-export const DICT: Record<string, [string, string]> = { ...CORE, ...STORY, ...FACTS, ...UI }
+export const DICT: Record<string, [string, string]> = { ...CORE, ...STORY, ...FACTS, ...UI, ...VILLAGE }
 export const lang = ref<0 | 1>(0)
 export type Params = Record<string, string | number | undefined>
 export const bodyName = (id: string) => BODIES[id]?.name[lang.value] ?? id

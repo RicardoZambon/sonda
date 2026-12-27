@@ -4,11 +4,11 @@ import type { Level } from '../../engine/types'
 import { newGame } from '../../engine/game'
 import { drawShip, drawSky, type Actor, CH, CW } from '../art/ship'
 import { date, lang, t } from '../i18n'
-import { loadFrom, loadText, readSlots, start, toast, ui } from '../store'
+import { loadFrom, loadText, readSlots, start, told, ui } from '../store'
 import * as sound from '../sound'
 
 const level = ref<Level>('normal'), name = ref('Andorinha'), canvas = ref<HTMLCanvasElement>(), file = ref<HTMLInputElement>()
-const slots = readSlots().filter((x) => x.s && !x.s.over)
+const slots = readSlots().filter((x) => x.err || x.s && !x.s.over)
 const demo = newGame(7, 'calm'); let raf = 0
 const actors = new Map<number, Actor>()
 function draw(now: number) {
@@ -22,7 +22,7 @@ function draw(now: number) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0); drawSky(c, demo, v); drawShip(c, demo, v, actors)
 }
 onMounted(() => { raf = requestAnimationFrame(draw) }); onBeforeUnmount(() => cancelAnimationFrame(raf))
-async function read(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (f && !loadText(await f.text())) toast(t('badFile')) }
+async function read(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (f) told(loadText(await f.text())) }
 function go() { sound.wake(); start(level.value, name.value) }
 </script>
 <template>
@@ -30,7 +30,7 @@ function go() { sound.wake(); start(level.value, name.value) }
     <canvas ref="canvas" aria-hidden="true" />
     <div class="card">
       <h1>{{ t('title') }}</h1><p class="lead">{{ t('tagline') }}</p>
-      <div v-if="slots.length" class="slots"><button v-for="x in slots" :key="x.id" @click="sound.wake(); loadFrom(x.id) || toast(t('loadFail'))"><b>{{ t('cont') }}: {{ x.s!.ship }}</b><small>{{ x.id === 'auto' ? t('autosave') : t('slot', { n: x.id }) }}, {{ date(x.s!.t) }}</small></button></div>
+      <div v-if="slots.length" class="slots"><template v-for="x in slots" :key="x.id"><button v-if="x.s" @click="sound.wake(); told(loadFrom(x.id))"><b>{{ t('cont') }}: {{ x.s.ship }}</b><small>{{ x.id === 'auto' ? t('autosave') : t('slot', { n: x.id }) }}, {{ date(x.s.t) }}<template v-if="x.old">. {{ t('saveOld') }}</template></small></button><p v-else class="dim">{{ x.id === 'auto' ? t('autosave') : t('slot', { n: x.id }) }}. {{ t('saveBad', { why: '@load.' + x.err }) }}</p></template></div>
       <form @submit.prevent="go">
         <h2>{{ t('new') }}</h2>
         <label class="field">{{ t('shipName') }}<input v-model="name" maxlength="22"></label>
