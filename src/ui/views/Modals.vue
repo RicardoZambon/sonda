@@ -20,7 +20,7 @@ const stats = computed(() => { const s = game(); return [[t('statCrew'), num(ali
 const years = computed(() => num(game().t / 8766, 1))
 const facts = Object.values(BODIES).filter((b) => b.sys === 'sol' && has('fact.' + b.id))
 function download() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportText()], { type: 'application/json' })); a.download = `sonda-${Math.floor(game().t / 24)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
-async function read(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (f) told(loadText(await f.text())) }
+async function read(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (f) told(loadText(await f.text())); if (file.value) file.value.value = '' }
 function save(id: string) { toast(t(saveTo(id) ? 'saved' : 'loadFail')); touch() }
 </script>
 <template>

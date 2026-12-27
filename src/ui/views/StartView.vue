@@ -22,7 +22,7 @@ function draw(now: number) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0); drawSky(c, demo, v); drawShip(c, demo, v, actors)
 }
 onMounted(() => { raf = requestAnimationFrame(draw) }); onBeforeUnmount(() => cancelAnimationFrame(raf))
-async function read(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (f) told(loadText(await f.text())) }
+async function read(e: Event) { const f = (e.target as HTMLInputElement).files?.[0]; if (f) told(loadText(await f.text())); if (file.value) file.value.value = '' }
 function go() { sound.wake(); start(level.value, name.value) }
 </script>
 <template>

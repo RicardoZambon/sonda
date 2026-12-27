@@ -6,6 +6,7 @@ import { answer, canChoose, EVENT, EVENTS } from '../src/engine/events'
 import { plan, starDistance } from '../src/engine/flight'
 import * as G from '../src/engine/game'
 import { SKY, STARS } from '../src/engine/bodies'
+import { GOALS, goalStep } from '../src/engine/goals'
 import { chain, chained, foundHarbour, HARBOUR, jumpCost, knows, LESSONS, lessonOf, lightWork, PAGE_HOURS, reachOf, survey } from '../src/engine/skies'
 import { LINKS, linksOf, preview, rooms, TALENTS } from '../src/engine/village'
 import type { Kind, State } from '../src/engine/types'
@@ -88,5 +89,12 @@ describe('saves', () => {
     for (const x of ['', 'hello', '[]', 'null', '{"v":2}', '{"a":1}', s.slice(0, 900)]) expect(G.read(x).err, x.slice(0, 9)).toBe('notSave')
     expect(G.read(s.replace(/"v":\d+/, '"v":99')).err).toBe('newer')
     for (const f of [(q: State) => { (q as Partial<State>).res = undefined }, (q: State) => { q.crew[0].skills = null as never }, (q: State) => { q.mods = [] }, (q: State) => { q.at = 'nowhere' }, (q: State) => { q.battery = 'x' as never }]) { const q = JSON.parse(s) as State; f(q); expect(G.read(JSON.stringify(q)).err, f.toString()).toBe('broken') }
+  })
+})
+
+describe('goals', () => {
+  it('counts a world of another star on any route', () => {
+    const s = quiet(); s.sys = 'proxima'; s.at = 'proxima/b'; s.stats.jumps = 1; s.visited.push('proxima/b'); for (let i = 0; i < 12; i++) { s.pause = null; goalStep(s) }
+    expect(s.won).toBe(s.t); expect(s.goalsDone.map((g) => g.id)).not.toContain('belt'); expect(GOALS[s.goal].id).toBe('moon'); expect(s.goalsDone.length).toBe(new Set(s.goalsDone.map((g) => g.id)).size)
   })
 })

@@ -22,7 +22,7 @@ const KEY = 'sonda.', slots = ['auto', '1', '2', '3']
 const store = { get: (k: string) => { try { return localStorage.getItem(KEY + k) } catch { return null } }, set: (k: string, v: string) => { try { localStorage.setItem(KEY + k, v); return true } catch { return false } } }
 export function readSlots() { void ui.v; return slots.map((id) => { const x = store.get('save.' + id), r = x ? read(x) : { s: null, err: null }; return { id, ...r, old: !!r.s && !x!.includes(`"v":${VERSION}`) } }) }
 export function saveTo(id: string) { if (!S || S.over) return false; const ok = store.set('save.' + id, dump(S)); touch(); return ok }
-function enter(s: State) { S = s; ui.running = false; ui.halt = ''; ui.mod = ui.person = ui.fresh = null; ui.place = null; ui.body = ui.star = null; ui.stars = s.sys !== 'sol' && false; ui.tab = 'now'; ui.modal = null; ui.result = null; ui.res = null; touch() }
+function enter(s: State) { S = s; ui.toast = ''; ui.running = false; ui.halt = ''; ui.mod = ui.person = ui.fresh = null; ui.place = null; ui.body = ui.star = null; ui.stars = s.sys !== 'sol' && false; ui.tab = 'now'; ui.modal = null; ui.result = null; ui.res = null; touch() }
 /** Opens a save. Returns null, or the reason why it does not open. */
 export function loadText(text: string) { const r = read(text); if (r.s) enter(r.s); return r.err }
 export const loadFrom = (id: string) => loadText(store.get('save.' + id) ?? '')

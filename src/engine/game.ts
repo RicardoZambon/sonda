@@ -5,7 +5,7 @@ import { answer, eventStep } from './events'
 import { askHarbour, chain, HARBOUR, harbourError, jumpCost, knows, LIGHT, lightError, reachOf, startLight, survey } from './skies'
 import { linked, talent } from './village'
 import { aim, EDGE, flightTime, jd, meet, needleHours, plan, shipPos, starDistance } from './flight'
-import { goalStep } from './goals'
+import { goalStep, nextGoal } from './goals'
 import { batteryCap, capacity, count, H, isOuter, mod, near, NEEDLE_KWH, paths, placeError, REACTOR_KW, ready, SOLAR_KW, SOLAR_MAX, SPEC, W, works } from './modules'
 import { len, lightAt, needleEdge, posAU, sub } from './orbits'
 import { between, pick, rand, seeded } from './rng'
@@ -421,7 +421,7 @@ export function read(text: string): { s: State | null; err: 'notSave' | 'newer' 
   if (s.v > VERSION) return { s: null, err: 'newer' }
   try {
     const blank = newGame(1)
-    if (s.v < 3) { s.custom = null; s.lights = []; s.lamp = null; s.survey = {}; s.pages = []; s.harbour = null; s.goal = Math.min(s.goal, 15) }
+    if (s.v < 3) { s.custom = null; s.lights = []; s.lamp = null; s.survey = {}; s.pages = []; s.harbour = null; s.goal = nextGoal(s) }
     for (const k in blank) if (!(k in s)) return { s: null, err: 'broken' }
     if (s.v < 2 && s.flight?.kind === 'cruise') { const f = s.flight; f.from = aim(f.sys, { ...f.from, to: f.from.t, turn: 0, spin: 0 }, f.dest, f.edge, f.total) }
     s.v = VERSION

@@ -137,7 +137,7 @@ const lightText = (l: number) => short(l * 100) + '%'
       <h2>{{ STAR[game().sys].name }}</h2><button class="flip" @click="ui.stars = true; ui.star = game().sys">{{ t('hereIs') }}</button>
       <h3>{{ t('pageHere') }} <Mark k="invented" /></h3>
       <p v-if="here.page" class="here"><Icon n="check" />{{ t('pageDone', { gain: '@gain.' + here.k }) }}</p>
-      <template v-else><p>{{ t('progress', { n: here.part }) }}. {{ t('pageHow') }}<template v-if="closeStar(game())"> {{ t('closeOn') }}</template></p></template>
+      <template v-else><p>{{ t('progress', { n: here.part }) }}. {{ t('pageHow') }}<template v-if="closeStar(game())">{{ ' ' + t('closeOn') }}</template></p></template>
       <h3>{{ t('light') }} <Mark k="invented" /></h3>
       <p v-if="game().lamp" class="here"><Icon n="build" />{{ t('lightWork', { n: Math.floor(game().lamp!.done / game().lamp!.need * 100) }) }}</p>
       <p v-else-if="here.lit" class="here"><Icon n="sun" />{{ here.chain === null ? t('lightLone') : t('lightOn', { n: num(here.chain, 1) }) }}</p>
