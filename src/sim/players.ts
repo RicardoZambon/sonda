@@ -13,7 +13,7 @@ export type Style = 'careful' | 'greedy' | 'careless' | 'idle'
 export interface Player { style: Style; layout: 'near' | 'spread' | 'random'; route: string[]; mode: Mode; rng: number; leg: number; arrived: number; calledHelp: number }
 export const ROUTES: Record<string, string[]> = {
   classic: ['moon', 'mars', 'psyche', 'ceres', 'callisto', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
-  belt: ['moon', 'vesta', 'psyche', 'ceres', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
+  belt: ['moon', 'vesta', 'ceres', 'psyche', 'hygiea', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
   sunward: ['moon', 'mercury', 'mars', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
   jupiter: ['moon', 'mars', 'callisto', 'ganymede', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
   outer: ['moon', 'mars', 'callisto', 'titania', 'uranus', 'edge', 'barnard', 'barnard/e', 'barnard/x', 'edge', 'proxima', 'proxima/b'],
@@ -75,13 +75,16 @@ export function act(s: State, p: Player) {
   }
   s.pause = null
   if (p.style === 'idle' || s.over) return
-  if (s.storm && s.storm.warn <= 2 && good && !s.shelter) setShelter(s, true)
+  if (s.storm && good && !s.shelter) setShelter(s, true)
   if (good) {
     setPolicy(s, { fuelGoal: s.res.ice > 70 || (s.at && sitesOf(s, s.at).some((x) => x.k === 'ice' && x.left > 40)) ? Math.min(200, capacity(s).fuel) : 60, autoCall: true, autoEvening: true, partsGoal: s.knowledge > 150 && !count(s, 'needle') && (s.res.metals > 90 || s.res.parts < 30) ? 60 : 36, rations: daysLeft(s, 'food') < 60, saving: s.power.short && s.battery < 60 && s.power.supply < s.power.demand * 0.7 })
     if (daysLeft(s, 'water') < 40 || daysLeft(s, 'food') < 45 || daysLeft(s, 'oxygen') < 20 || (s.res.parts < 2 && s.res.metals < 2)) if (!callHelp(s)) p.calledHelp++
   } else if (s.res.water < 80 || s.res.food < 60 || s.res.oxygen < 20) if (!callHelp(s)) p.calledHelp++
   if (p.style === 'greedy' && s.t % 480 === 0) { callHome(s); evening(s) }
   const list = wants(s, p), saveUp = list[0] === 'needle'
+  // Panels may close every wall. Food or a reactor is worth more than one of them.
+  const stuck = (k: Kind) => list.includes(k) && !cell(s, p, k)
+  if (good && s.power.supply > s.power.demand * 1.3 && (stuck('reactor') || (stuck('greenhouse') && count(s, 'solar') > 5))) { const old = s.mods.find((m) => m.k === 'solar' && s.mods.some((q) => !SPEC[q.k].outer && q.k !== 'drive' && q.x === m.x && Math.abs(q.y - m.y) === 1)); if (old) scrap(s, old.id) }
   // The first wish that still finds a place.
   const k = list.find((q) => cell(s, p, q)) ?? list[0]
   // Panels bring almost nothing far away: do not build them there.

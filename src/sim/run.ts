@@ -37,13 +37,14 @@ else if (args[0] === 'watch') {
     const list = make()
     const n = list.length, won = list.filter((r) => r.s.won), avg = (f: (r: State) => number) => list.reduce((a, r) => a + f(r.s), 0) / n, causes: Record<string, number> = {}
     for (const { s } of list) for (const c of s.crew) if (c.died) causes[c.died.cause] = (causes[c.died.cause] ?? 0) + 1
-    out.push(`| ${name} | ${n} | ${Math.round(100 * list.filter((r) => !r.s.over).length / n)}% | ${avg((s) => s.stats.lost).toFixed(1)} | ${avg((s) => s.goalsDone.length).toFixed(1)} | ${Math.round(100 * list.filter((r) => r.s.won).length / n)}% | ${won.length ? (won.reduce((a, r) => a + r.s.won!, 0) / won.length / 8760).toFixed(1) : '-'} | ${won.length ? (won.reduce((a, r) => a + r.helium, 0) / won.length).toFixed(0) : '-'} | ${Math.round(list.reduce((a, r) => a + r.dose, 0) / n)} | ${avg((s) => s.stats.fixed / (s.t / 8760)).toFixed(0)} | ${avg((s) => s.pages.length).toFixed(1)} | ${(list.reduce((a, r) => a + r.p.calledHelp, 0) / n).toFixed(1)} | ${Object.entries(causes).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || '-'} |`)
+    out.push(`| ${name} | ${n} | ${Math.round(100 * list.filter((r) => !r.s.over).length / n)}% | ${avg((s) => s.stats.lost).toFixed(1)} | ${avg((s) => s.goalsDone.length).toFixed(1)} | ${Math.round(100 * list.filter((r) => r.s.won).length / n)}% | ${won.length ? (won.reduce((a, r) => a + r.s.won!, 0) / won.length / 8760).toFixed(1) : '-'} | ${won.length ? (won.reduce((a, r) => a + r.helium, 0) / won.length).toFixed(0) : '-'} | ${Math.round(list.reduce((a, r) => a + r.dose, 0) / n)} | ${avg((s) => s.stats.mined).toFixed(0)} | ${avg((s) => s.pages.length).toFixed(1)} | ${(list.reduce((a, r) => a + r.p.calledHelp, 0) / n).toFixed(1)} | ${Object.entries(causes).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || '-'} |`)
     const e = list.find((r) => r.err); if (e) out.push('ERROR ' + e.err)
   }
-  if (part === 0) out.push(`| Player | Runs | Ship alive | Deaths | Goals of ${GOALS.length} | Reached a new world | Year of it | Helium left then | Largest dose, mSv | Repairs a year | Atlas pages | Help calls | Causes of death |`, '|---|---|---|---|---|---|---|---|---|---|---|---|---|')
+  if (part === 0) out.push(`| Player | Runs | Ship alive | Deaths | Goals of ${GOALS.length} | Reached a new world | Year of it | Helium left then | Largest dose, mSv | Metals and ice mined | Atlas pages | Help calls | Causes of death |`, '|---|---|---|---|---|---|---|---|---|---|---|---|---|')
   const seeds = Array.from({ length: runs }, (_, i) => i + 1)
   for (const lv of ['calm', 'normal', 'hard'] as Level[]) for (const st of ['careful', 'greedy', 'careless', 'idle'] as Style[]) row(`${st}, ${lv}`, () => seeds.map((i) => play(st, 'classic', 'near', i, lv, st === 'idle' ? Math.min(3, years) : years)))
   for (const r of Object.keys(ROUTES)) if (r !== 'classic') row(`careful, route ${r}`, () => seeds.map((i) => play('careful', r, 'near', i, 'normal', years)))
+  for (const r of Object.keys(ROUTES)) if (r !== 'classic') row(`careful, hard, route ${r}`, () => seeds.map((i) => play('careful', r, 'near', i, 'hard', years)))
   for (const l of ['spread', 'random'] as const) row(`careful, layout ${l}`, () => seeds.map((i) => play('careful', 'classic', l, i, 'normal', years)))
   console.log(out.join('\n'))
 }

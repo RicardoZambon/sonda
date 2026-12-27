@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { alive, tie } from '../../engine/core'
-import { moodTarget } from '../../engine/crew'
+import { moodTarget, WORN } from '../../engine/crew'
 import { openTasks, order } from '../../engine/game'
 import { partnerOf } from '../../engine/village'
 import { SKILLS, type Task } from '../../engine/types'
@@ -41,7 +41,7 @@ const same = (o: Omit<Task, 'why'>) => p.value.order?.k === o.k && p.value.order
       <h3>{{ t('whyMood') }}</h3><dl class="facts"><div v-for="[k, v] in mood" :key="k"><dt>{{ t('mood.' + k) }}</dt><dd :class="v < 0 ? 'bad' : 'good'">{{ signed(v, 0) }}</dd></div></dl>
       <h3>{{ t('ties') }}</h3><dl class="facts"><div v-for="x in ties" :key="x.q.id"><dt>{{ x.q.name }}</dt><dd :class="{ bad: x.n < -15 }">{{ text(x.n) }}</dd></div></dl>
       <h3>{{ t('skills') }}</h3><dl class="meters"><div v-for="k in SKILLS" :key="k"><dt>{{ t('skill.' + k) }}</dt><dd><Bar :v="p.skills[k] * 10" />{{ num(p.skills[k], 1) }}</dd></div></dl>
-      <h3>{{ t('dose') }}</h3><p>{{ t('doseAbout', { n: num(p.dose) }) }}</p>
+      <h3>{{ t('dose') }}</h3><p>{{ t('doseAbout', { n: num(p.dose) }) }}</p><p v-if="p.dose > WORN" class="warn"><Icon n="radiation" />{{ t('doseHigh') }}</p>
       <p>{{ t('shift') }}: <button class="flip" @click="p.shift = p.shift ? 0 : 1; touch()">{{ t('shift.' + p.shift) }}</button></p>
     </template>
   </section>

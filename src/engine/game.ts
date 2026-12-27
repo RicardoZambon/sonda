@@ -213,7 +213,7 @@ function moveStep(s: State) {
   if (f.prog >= f.total) arrive(s, f.dest)
 }
 function arrive(s: State, dest: string) {
-  s.flight = null
+  s.flight = null; s.flags.arrived = s.t
   if (dest === EDGE) { s.at = null; log(s, 'atEdge', {}, 1); halt(s, 'arrive'); return }
   s.at = dest; s.pos = posAU(dest, jd(s)); s.mining = null
   const first = !s.visited.includes(dest), b = BODIES[dest]

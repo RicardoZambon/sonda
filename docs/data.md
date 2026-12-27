@@ -57,6 +57,22 @@ The two stars of Alpha Centauri, and of 61 Cygni, share one distance. Separate m
 Proxima d has the year 2022, when it was announced. HD 219134 d and f have a radius estimated from the mass, because the archive value is only a lower limit.
 HYG gives visual brightness. The game uses total light, from the archive or from rounded published values.
 
+## Traits of the stars
+
+The traits are known from published work. How much each one changes the ship is chosen for the game.
+
+| Trait | Stars |
+|---|---|
+| Flares | Proxima, Wolf 359, UV Ceti, Ross 154, Ross 248, YZ Ceti, Kruger 60 |
+| Disc of dust | Epsilon Eridani, Tau Ceti, Gliese 581, HD 20794 |
+| Few flares | Barnard, Ross 128, Teegarden, Lacaille 9352 |
+| Few metals | Barnard, Tau Ceti, Kapteyn, HD 20794 |
+| Many metals | Gliese 876, HD 219134, Van Maanen's star (metals from fallen rocks) |
+| Bright | Sirius, Procyon, Altair |
+| White dwarf | Van Maanen's star |
+
+Barnard's star can flare too, but rarely for its kind. A star with no entry has no trait in the game. That does not mean that it has none in the sky.
+
 ## Simplifications
 
 - Each exoplanet has its real distance and period, but its place on the orbit is invented. Its orbit is a circle.

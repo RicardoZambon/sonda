@@ -148,6 +148,9 @@ function choose(s: State, p: Person, open: Open[], used: Map<Open, number>): Tas
 
 /** Near a star there is more to see, so a laboratory learns faster. */
 export const closeStar = (s: State) => STAR[s.sys].lum / Math.max(0.01, len(s.pos)) ** 2 > 1.7
+/** Radiation of a whole life on board weakens the body. The limit and the size are chosen for the game. */
+export const WORN = 1500
+export const worn = (p: Person) => 1 + Math.max(0, p.dose - WORN) / 1000
 /** Work teaches. Beside a better colleague people learn faster. */
 function learn(s: State, p: Person, k: Skill) {
   const old = p.skills[k], mate = s.crew.some((q) => q !== p && q.alive && q.at === p.at && q.task.k === p.task.k && q.skills[k] > old + 1)
@@ -219,6 +222,7 @@ function accident(s: State, p: Person, k: number) {
 export function moodTarget(s: State, p: Person): Record<string, number> {
   const f: Record<string, number> = { base: 46 }, others = alive(s).filter((q) => q !== p)
   if (p.trait === 'cheerful') f.trait = 6
+  if (p.trait === 'restless') { if (s.flight) f.moving = 4; else if (s.t - (s.flags.arrived ?? 0) > 120 * 24) f.still = -7 }
   if (p.fatigue > 70) f.tired = -10
   if (p.hunger > 10) f.hunger = -Math.min(30, p.hunger * 0.5); else if (s.policy.rations) f.rations = -9
   if (count(s, 'greenhouse') > 0) f.fresh = 4
@@ -282,7 +286,7 @@ export function crewStep(s: State) {
     p.hunger = p.hunger < starve ? Math.min(starve, p.hunger + 0.15 * lv.harm) : Math.max(starve, p.hunger - 2)
     p.acute *= 0.99711 // half-life of ten days
     if (p.acute > 160 && chance(s, 0.02)) { const fresh = !p.conds.some((c) => c.k === 'radiation'); hurt(s, p, 'radiation', clamp((p.acute - 120) * 0.12, 6, 50) * lv.harm); if (fresh) { log(s, 'radSick', who(p), 3); halt(s, 'radSick') } }
-    if (chance(s, (0.00011 + (p.mood < 35 ? 0.0001 : 0) + (p.fatigue > 80 ? 0.0002 : 0)) * lv.harm)) { hurt(s, p, 'illness', between(s, 14, 40)); log(s, 'illness', who(p), 2) }
+    if (chance(s, worn(p) * (0.00011 + (p.mood < 35 ? 0.0001 : 0) + (p.fatigue > 80 ? 0.0002 : 0)) * lv.harm)) { hurt(s, p, 'illness', between(s, 14, 40)); log(s, 'illness', who(p), 2) }
     for (const c of p.conds) c.sev = clamp(c.sev + (c.k === 'illness' ? (c.sev > 25 ? 0.07 : -0.08) : c.sev > 45 ? 0.04 : -0.07) * (c.seen ? 0.4 : 1) * (c.sev > 45 ? lv.harm : 1))
     p.conds = p.conds.filter((c) => c.sev > 1)
     let goal = 100 - worst(p) * 0.85 - p.conds.length * 2, rate = 0.6
