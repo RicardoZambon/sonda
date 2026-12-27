@@ -56,7 +56,7 @@ Energy, oxygen, water, food, parts, metals, ice, fuel. Later helium-3.
 | Region | Gain | Cost | Risk |
 |---|---|---|---|
 | Near the Sun | Light, study 50% faster | Little ice | Storms twice as often, wear, radiation |
-| Asteroid belt | Most metals | Dry and dim | Thirst |
+| Asteroid belt | Large deposits of metals | Dry and dim | Thirst |
 | Jupiter | Much ice, a throw outward | Dark | Radiation at Io and Europa |
 | Saturn | Fuel, helium-3 for one or two stitches | Dark | Long way without help |
 | Uranus, Neptune | Helium-3 for several stitches | Years of flight | Mood and stocks |
