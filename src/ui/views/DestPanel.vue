@@ -42,13 +42,13 @@ const star = computed(() => ui.star ? STAR[ui.star] : null)
 const near = computed(() => { void ui.v; const s = game(); return STARS.filter((x) => x.id !== s.sys).map((x) => ({ x, d: starDistance(s.sys, x.id) })).sort((a, b) => a.d - b.d) })
 function go() { const s = game(), e = depart(s, ui.body!, chosen.value!.mode); if (e) { toast(t('err.' + e)); return } ui.body = null; ui.tab = 'now'; touch(); run(true) }
 function send() { const e = launchProbe(game(), ui.body!); if (e) toast(t('err.' + e)); touch() }
-function dig(i: number) { const s = game(), e = setMining(s, s.mining === i ? null : i); if (e) toast(t('err.' + e)); touch() }
+function dig(i: number) { const s = game(), was = s.mining, e = setMining(s, s.mining === i ? null : i); if (e) toast(t('err.' + e)); else if (was !== null && was !== i) toast(t('oneDig')); touch() }
 function stitch() { const e = jump(game(), ui.star!); if (e) { toast(t('err.' + e)); return } ui.tab = 'now'; touch(); run(true) }
 /** The star outside, as a place to work on: its page, its lighthouse and a second village. */
 const here = computed(() => { void ui.v; const s = game(); return { page: s.pages.includes(s.sys), part: Math.min(99, Math.floor((s.survey[s.sys] ?? 0) / PAGE_HOURS * 100)), k: lessonOf(s.sys), light: lightError(s), harbour: harbourError(s), chain: chain(s), lit: s.lights.includes(s.sys) } })
 const said = (e: string | null) => { if (e) toast(t('err.' + e)); touch() }
 const charge = computed(() => { void ui.v; const m = game().mods.find((m) => m.k === 'needle' && !m.build); return m ? m.charge / NEEDLE_KWH : null })
-const probeErr = computed(() => { void ui.v; const s = game(); return !ready(s, 'probes').length ? 'noBay' : s.res.parts < PROBE.parts ? 'noParts' : s.res.fuel < PROBE.fuel ? 'noFuel' : null })
+const probeErr = computed(() => { void ui.v; const s = game(); return !ready(s, 'probes').length ? s.policy.saving && s.mods.some((m) => m.k === 'probes' && !m.build) ? 'baySaving' : 'noBay' : s.res.parts < PROBE.parts ? 'noParts' : s.res.fuel < PROBE.fuel ? 'noFuel' : null })
 const SKYICON: Record<string, string> = { flare: 'radiation', dust: 'alert', quiet: 'check', poor: 'metals', rich: 'metals', bright: 'sun', dead: 'energy', plain: 'check' }
 const lightText = (l: number) => short(l * 100) + '%'
 </script>
@@ -112,7 +112,7 @@ const lightText = (l: number) => short(l * 100) + '%'
       <h3>{{ t('deposits') }}</h3>
       <p v-if="!sites.length" class="dim">{{ t('noDeposits') }}</p>
       <ul v-else class="sites">
-        <li v-for="x in sites" :key="x.i"><Icon :n="x.k" /><div><b>{{ t('res.' + x.k) }}</b> <Mark :k="x.mark" />
+        <li v-for="x in sites" :key="x.i"><Icon :n="x.k" /><div><b>{{ t('res.' + x.k) }}</b> <Mark :k="x.mark" site />
           <p>{{ x.left <= 0 ? t('err.empty') : x.cert < 0.35 ? t('unknownAmount') : t('amountIs', { a: x.range[0], b: x.range[1] }) }}<small>{{ t('certainty', { n: Math.round(x.cert * 100) }) }}</small></p></div>
           <button v-if="ui.body === game().at && x.left > 0" :class="{ on: game().mining === x.i }" :disabled="x.cert < MINE_CERT" @click="dig(x.i)">{{ t(game().mining === x.i ? 'stop' : 'mine') }}</button></li>
       </ul>

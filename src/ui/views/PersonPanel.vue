@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { alive, tie } from '../../engine/core'
+import { alive, tie, worst } from '../../engine/core'
 import { moodTarget, WORN } from '../../engine/crew'
 import { openTasks, order } from '../../engine/game'
 import { partnerOf } from '../../engine/village'
@@ -19,6 +19,8 @@ const ties = computed(() => { void ui.v; const s = game(); return alive(s).filte
 const jobs = computed(() => { void ui.v; const s = game(); return openTasks(s).filter((o) => o.who !== p.value.id).sort((a, b) => b.urg - a.urg).slice(0, 7).map((o) => ({ k: o.k, mod: o.mod, who: o.who, site: o.site }) as Omit<Task, 'why'>) })
 const text = (n: number) => t(n > 45 ? 'tieGood' : n > 12 ? 'tieOk' : n > -15 ? 'tieFlat' : 'tieBad')
 function send(k: Omit<Task, 'why'> | null) { const e = order(game(), p.value.id, k); if (e) toast(t('err.' + e)); else { sound.play('tap'); if (k) toast(t('ordered', { who: p.value.name })) } touch() }
+const healers = computed(() => { void ui.v; return worst(p.value) > 8 ? alive(game()).filter((q) => q !== p.value && !q.critical).sort((a, b) => b.skills.medicine - a.skills.medicine).slice(0, 3) : [] })
+function treat(id: number) { const s = game(), e = order(s, id, { k: 'treat', who: p.value.id }); if (e) toast(t('err.' + e)); else { sound.play('tap'); toast(t('ordered', { who: s.crew.find((q) => q.id === id)!.name })) } touch() }
 const same = (o: Omit<Task, 'why'>) => p.value.order?.k === o.k && p.value.order.mod === o.mod && p.value.order.who === o.who
 </script>
 <template>
@@ -34,6 +36,7 @@ const same = (o: Omit<Task, 'why'>) => p.value.order?.k === o.k && p.value.order
       <p class="says"><b>{{ doing(game(), p) }}</b><span>{{ why(p) }}</span></p>
       <p v-for="c in p.conds" :key="c.k" :class="c.sev > 25 ? 'warn' : 'dim'"><Icon :n="c.k" />{{ t('cond.' + c.k) }}: {{ Math.round(c.sev) }}%</p>
       <dl class="meters"><div><dt>{{ t('health') }}</dt><dd><Bar :v="p.health" :bad="p.health < 50" />{{ Math.round(p.health) }}</dd></div><div><dt>{{ t('rest') }}</dt><dd><Bar :v="100 - p.fatigue" :bad="p.fatigue > 80" />{{ Math.round(100 - p.fatigue) }}</dd></div><div><dt>{{ t('mood') }}</dt><dd><Bar :v="p.mood" :bad="p.mood < 36" />{{ Math.round(p.mood) }}</dd></div></dl>
+      <template v-if="healers.length"><h3>{{ t('whoTreats') }}</h3><div class="orders"><button v-for="q in healers" :key="q.id" :class="{ on: q.order?.k === 'treat' && q.order.who === p.id }" @click="treat(q.id)"><Icon n="medbay" />{{ q.name }} ({{ t('skill.medicine').toLowerCase() }} {{ num(q.skills.medicine, 1) }})</button></div></template>
       <h3>{{ t('order') }}</h3>
       <div class="orders"><button :class="{ on: p.order?.k === 'sleep' }" @click="send({ k: 'sleep' })"><Icon n="sleep" />{{ t('order.rest') }}</button>
         <button v-for="(o, i) in jobs" :key="i" :class="{ on: same(o) }" @click="send(o)">{{ doing(game(), p, { ...o, why: 'order' }) }}</button>

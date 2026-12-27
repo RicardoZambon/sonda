@@ -7,6 +7,7 @@ import { light, loadOf, openTasks, order, reactorKw, scrap, scrapError, solarOut
 import { isOuter, near, paths, NEEDLE_KWH, walk, works } from '../../engine/modules'
 import { LINKS, linksOf, loud } from '../../engine/village'
 import type { TaskKind } from '../../engine/types'
+import { open } from '../actions'
 import { hints } from '../hints'
 import { num, t } from '../i18n'
 import { doing, skillFor } from '../person'
@@ -49,6 +50,7 @@ function remove() { if (!sure.value) { sure.value = true; return } const e = scr
       <div v-if="m.k === 'greenhouse' && !m.build"><dt>{{ t('plants') }}</dt><dd><Bar :v="m.tend" :bad="m.tend < 40" />{{ Math.round(m.tend) }}</dd></div>
       <div v-if="m.k === 'needle' && !m.build"><dt>{{ t('charge') }}</dt><dd><Bar :v="m.charge / NEEDLE_KWH * 100" />{{ Math.round(m.charge / NEEDLE_KWH * 100) }}</dd></div></dl>
     <p v-if="!m.build"><template v-if="info.make">{{ t('made') }} {{ num(info.make, 1) }} kW. </template><template v-if="info.use > 0">{{ t('used') }} {{ num(info.use, 1) }} kW.</template></p>
+    <button v-if="m.k === 'probes' && !m.build" class="main" @click="ui.mod = null; ui.tab = 'now'; open('map')">{{ t('probeFromMap') }}</button>
     <template v-if="info.job">
       <h3>{{ t('orderTo') }}: {{ t('order.' + info.job).toLowerCase() }}</h3>
       <ul class="crew send"><li v-for="p in info.crew" :key="p.id"><button :class="{ on: p.order?.mod === m.id }" @click="send(p.id)"><Face :look="p.look" :s="30" /><span><b>{{ p.name }}</b><em>{{ doing(game(), p) }}</em></span><small>{{ t('skill.' + skillFor(info.job)) }} {{ num(p.skills[skillFor(info.job)], 1) }}</small></button></li></ul>

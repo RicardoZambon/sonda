@@ -7,7 +7,7 @@ import { names, num, t } from './i18n'
 const SAMPLES = 5
 /** Letting a thing be has consequences, not a price. The player finds out. */
 const LET = ['leave', 'wait', 'drink', 'through', 'push']
-const amount = (r: string, n: string) => `${n} ${r === 'energy' ? 'kWh' : t('res.' + r).toLowerCase()}`
+const amount = (r: string, n: string) => `${n} ${r === 'energy' ? 'kWh' : n === '1' && (r === 'parts' || r === 'metals') ? t('one.' + r) : t('res.' + r).toLowerCase()}`
 const stock = (s: State, r: string) => r === 'energy' ? s.battery : s.res[r as Res]
 const KINDS = ['energy', ...RES]
 
@@ -30,9 +30,11 @@ export function effects(old: State, s: State): string[] {
   for (const p of both) {
     const q = s.crew.find((c) => c.id === p.id); if (!q?.alive) continue
     for (const k in p.skills) { const d = q.skills[k as 'eva'] - p.skills[k as 'eva']; if (d >= 0.05) out.push(`${p.name}: ${t('skill.' + k).toLowerCase()} +${num(d, 1)}`) }
+    if (q.fatigue - p.fatigue >= 8) out.push(`${p.name}: ${t('tiredness')} +${num(q.fatigue - p.fatigue)}`)
     if (p.health - q.health >= 1) out.push(`${p.name}: ${t('health').toLowerCase()} −${num(p.health - q.health)}`)
     const m = q.boost - p.boost; if (m >= 1) up.push(p.name); else if (m <= -1) down.push(p.name)
   }
+  for (const q of s.crew) if (q.alive && !old.crew.some((p) => p.id === q.id)) out.unshift(t('aboard', { who: q.name }))
   const who = (l: string[]) => l.length === both.length ? t('everyone') : names(l)
   if (up.length) out.push(t('moodUp', { who: who(up) })); if (down.length) out.push(t('moodDown', { who: who(down) }))
   return out

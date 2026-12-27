@@ -31,7 +31,8 @@ function ring(id: string, now: number): Vec[] {
 }
 /** A close view travels with the planet in its middle. */
 let hold: { id: string; v: Vec } | null = null
-function follow(s: State) { if (!hold || BODIES[hold.id].sys !== s.sys) return; const v = posAU(hold.id, jd(s)), dx = v[0] - hold.v[0], dy = v[1] - hold.v[1]; hold.v = v; cam.x += dx; cam.y += dy; cam.tx += dx; cam.ty += dy }
+const SHIP = 'ship', holdAt = (s: State, id: string) => id === SHIP ? shipAt(s) : posAU(id, jd(s))
+function follow(s: State) { if (!hold || (hold.id !== SHIP && BODIES[hold.id].sys !== s.sys)) return; const v = holdAt(s, hold.id), dx = v[0] - hold.v[0], dy = v[1] - hold.v[1]; hold.v = v; cam.x += dx; cam.y += dy; cam.tx += dx; cam.ty += dy }
 function home(jump = false) {
   hold = null
   const s = game(), el = box.value; if (!s || !el) return
@@ -137,7 +138,7 @@ function zoom(f: number, at?: { x: number; y: number }) {
   const wx = cam.tx + (p.x - w / 2) / cam.tk, wy = cam.ty - (p.y - h / 2) / cam.tk
   cam.tx = wx - (p.x - w / 2) / k; cam.ty = wy + (p.y - h / 2) / k; cam.tk = k
 }
-function focus() { const s = game(); const v = ui.body && BODIES[ui.body]?.sys === s.sys ? posAU(ui.body, jd(s)) : shipAt(s); cam.tx = v[0]; cam.ty = v[1] }
+function focus() { const s = game(); const v = ui.body && BODIES[ui.body]?.sys === s.sys ? posAU(ui.body, jd(s)) : shipAt(s); cam.tx = v[0]; cam.ty = v[1]; hold = { id: ui.body && BODIES[ui.body]?.sys === s.sys ? ui.body : SHIP, v } }
 function down(e: PointerEvent) { canvas.value!.setPointerCapture(e.pointerId); fingers.set(e.pointerId, pos(e)); if (fingers.size === 1) moved = 0; pinch = 0 }
 function drag(e: PointerEvent) {
   const f = fingers.get(e.pointerId); if (!f) return

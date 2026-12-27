@@ -47,8 +47,10 @@ export const light = (s: State) => s.flight?.kind === 'needle' ? 0 : lightAt(s.s
 
 // --- Power -----------------------------------------------------------------
 const panel = (s: State) => (hasTech(s, 'solar2') ? 1.35 : 1) * (knows(s, 'bright') ? 1.25 : 1)
+/** One new panel at this amount of light. */
+export const panelKw = (s: State, l: number) => Math.min(SOLAR_MAX, SOLAR_KW * l) * panel(s)
 export const reactorKw = (s: State) => REACTOR_KW * (knows(s, 'dead') ? 1.2 : 1)
-export const solarOut = (s: State, m: Module, l = light(s)) => m.build || m.fault || m.off || !paths(s).live.has(m.id) ? 0 : Math.min(SOLAR_MAX, SOLAR_KW * l) * (0.4 + 0.6 * m.cond / 100) * panel(s)
+export const solarOut = (s: State, m: Module, l = light(s)) => m.k !== 'solar' || m.build || m.fault || m.off || !paths(s).live.has(m.id) ? 0 : panelKw(s, l) * (0.4 + 0.6 * m.cond / 100)
 export function loadOf(s: State, m: Module, l = light(s)): number {
   if (isOuter(m) || m.build || m.off || m.fault || m.k === 'battery' || m.k === 'reactor') return 0
   let kw = SPEC[m.k].kw + 0.35 * (1 - Math.min(1, l))
@@ -92,6 +94,14 @@ export function supplyAt(s: State, l: number): number {
   for (const m of s.mods) if (!m.build && !m.off) { if (m.k === 'solar') kw += Math.min(SOLAR_MAX, SOLAR_KW * l) * (0.4 + 0.6 * m.cond / 100) * panel(s); if (m.k === 'reactor') kw += reactorKw(s) * (0.5 + 0.5 * m.cond / 100) }
   return kw
 }
+/** Power at another amount of light, with everything that is being built already in place. */
+export function planned(s: State, l: number) {
+  let a = supplyAt(s, l), b = demandAt(s, l)
+  for (const m of s.mods) if (m.build) { if (m.k === 'solar') a += panelKw(s, l); else if (m.k === 'reactor') a += reactorKw(s); else if (m.k !== 'battery') b += SPEC[m.k].kw + 0.35 * (1 - Math.min(1, l)) }
+  return { a, b }
+}
+/** What saving mode turns off. */
+export const savedMods = (s: State) => s.mods.filter((m) => !isOuter(m) && !m.build && !m.off && !['battery', 'reactor', 'airlock'].includes(m.k) && SPEC[m.k].shed > 4)
 export const demandAt = (s: State, l: number) => s.mods.reduce((n, m) => n + (m.k === 'refinery' ? SPEC.refinery.kw : loadOf(s, m, l)), 0)
 
 // --- Air, water, food ------------------------------------------------------

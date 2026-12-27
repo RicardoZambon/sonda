@@ -34,3 +34,12 @@ Sent as touch events to the page at 360 by 740 px.
 - Drag moves the ship and opens nothing. Pinch zooms.
 - The way from the map to a departure works.
 - The five speed buttons are the smallest targets: 44 px high, but narrow.
+
+## New players
+
+Two simulated newcomers played the built file. They knew only what the screen said.
+
+- **First:** stopped on day 49, on the way to Mars. It was lost on nine points. Panels opened in the middle of a list, the goal opened the wrong world, and rewards came without a word.
+- **Second, after the fixes:** reached Mars on day 136 with every person alive. It always knew the next step. It found that the power sheet added wrong numbers, that the price of saving mode was hidden, and that a full battery in flight said nothing about power at the destination.
+
+The points of the second test are fixed too. No third newcomer has tried the result, and no person has.

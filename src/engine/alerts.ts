@@ -24,7 +24,7 @@ export function alerts(s: State): Alert[] {
   if (weak.length > 2) a.push({ id: 'weak', k: 'criticalMany', lv: 3, p: { n: weak.length }, by: crew.filter((p) => p.task.k === 'treat').map((p) => p.id) })
   const out = s.shelter ? crew.filter((p) => p.task.k !== 'shelter' && p.task.k !== 'sleep') : []
   if (s.storm?.warn === 0 && out.length) a.push({ id: 'storm', k: 'stormSome', lv: 3, p: { list: out.map((p) => p.name).join(', ') }, by: [] })
-  else if (s.storm) a.push(s.storm.warn > 0 ? { id: 'storm', k: 'stormSoon', lv: 3, p: { hours: s.storm.warn }, by: [], act: s.shelter ? undefined : 'shelter' } : { id: 'storm', k: s.shelter ? 'stormSafe' : 'stormNow', lv: s.shelter ? 2 : 3, p: { hours: s.storm.left }, by: [], act: s.shelter ? undefined : 'shelter' })
+  else if (s.storm) a.push(s.storm.warn > 0 ? { id: 'storm', k: s.flags.autoShelter ? 'stormAuto' : 'stormSoon', lv: 3, p: { hours: s.storm.warn }, by: [], act: s.shelter || s.flags.autoShelter ? undefined : 'shelter' } : { id: 'storm', k: s.shelter ? 'stormSafe' : 'stormNow', lv: s.shelter ? 2 : 3, p: { hours: s.storm.left }, by: [], act: s.shelter ? undefined : 'shelter' })
   else if (s.shelter) a.push({ id: 'storm', k: 'shelterIdle', lv: 1, p: {}, by: [], act: 'unshelter' })
   const glow = ambient(s), dose = Math.max(0, ...crew.map((p) => p.acute))
   if (glow > 0.3 && dose > 25) a.push({ id: 'glow', k: 'glow', lv: dose > 90 ? 3 : 2, p: { body: '@body.' + s.at, days: Math.max(0, Math.round((150 - dose) / (glow * 24 * 0.7))) }, by: [], act: 'map' })

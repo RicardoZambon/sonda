@@ -6,7 +6,7 @@ import { batteryCapOf, capacity, light, loadOf, reactorKw, solarOut } from '../.
 import { daysLeft, net } from '../../engine/core'
 import { len } from '../../engine/orbits'
 import { RES } from '../../engine/types'
-import { date, num, short, signed, span, t } from '../i18n'
+import { date, num, short, signed, span, t, upper } from '../i18n'
 import { game, run, setSpeed, ui } from '../store'
 import { list } from '../store'
 import Icon from '../Icon.vue'
@@ -23,7 +23,7 @@ type Cell = { k: string; v: number; cap: number; n: number; days: number; lv: nu
 const cells = computed<Cell[]>(() => {
   const s = game(), cap = capacity(s), bc = batteryCapOf(s), gap = s.power.supply - s.power.demand
   const lv = (k: string) => Math.max(0, ...list.value.filter((a) => a.k.endsWith('.' + k) || (k === 'energy' && (a.k === 'dark' || a.k === 'drain')) || (k === 'parts' && (a.k === 'noParts' || a.k === 'noMetals')) || (k === 'metals' && a.k === 'noMetals')).map((a) => a.lv))
-  const o: Cell[] = [{ k: 'energy', v: s.battery, cap: bc, n: gap, days: gap < 0 ? s.battery / -gap / 24 : Infinity, lv: lv('energy') }]
+  const o: Cell[] = [{ k: 'energy', v: s.battery, cap: bc, n: gap, days: gap < 0 ? Math.max(0, s.battery - bc * 0.12) / -gap / 24 : Infinity, lv: lv('energy') }]
   for (const r of RES) if (r !== 'helium' || s.res.helium > 0 || s.knowledge >= 100) o.push({ k: r, v: s.res[r], cap: cap[r], n: s.flowT > 24 ? net(s, r) : 0, days: s.flowT > 24 ? daysLeft(s, r) : Infinity, lv: lv(r) })
   return o
 })
@@ -31,8 +31,9 @@ const detail = computed(() => {
   const s = game(), k = ui.res; if (!k) return null
   const plus: [string, number][] = [], minus: [string, number][] = []
   if (k === 'energy') {
-    const l = light(s); let sun = 0; const by: Record<string, number> = {}
-    for (const m of s.mods) { sun += solarOut(s, m, l); if (m.k === 'reactor' && m.on && !m.fault && !m.build && !m.off) plus.push([t('mod.reactor'), reactorKw(s)]); if (m.on) by[m.k] = (by[m.k] ?? 0) + loadOf(s, m, l) }
+    const l = light(s); let sun = 0, reactor = 0; const by: Record<string, number> = {}
+    for (const m of s.mods) { sun += solarOut(s, m, l); if (m.k === 'reactor' && m.on && !m.fault && !m.build && !m.off) reactor += reactorKw(s) * (0.5 + 0.5 * m.cond / 100); if (m.on) by[m.k] = (by[m.k] ?? 0) + loadOf(s, m, l) }
+    if (reactor) plus.push([t('mod.reactor'), reactor])
     if (sun) plus.unshift([t('mod.solar'), sun])
     for (const m in by) if (by[m] > 0.05) minus.push([t('mod.' + m), by[m]])
   } else for (const c in s.flow[k] ?? {}) { const v = s.flow[k][c]; if (Math.abs(v) >= 0.05) (v > 0 ? plus : minus).push([t('cause.flow.' + c), Math.abs(v)]) }
@@ -63,7 +64,7 @@ function go() { sound.wake(); sound.play('tap'); run(!ui.running) }
     </button>
     <section v-if="detail" class="flow" role="dialog" :aria-label="t('res.' + ui.res)">
       <h2><Icon :n="ui.res!" />{{ t('res.' + ui.res) }}<button :aria-label="t('close')" @click="ui.res = null"><Icon n="close" /></button></h2>
-      <p><b>{{ num(detail.cell.v) }}</b> {{ ui.res === 'energy' ? 'kWh' : t('unit.' + ui.res) }}. {{ t('cap', { n: num(detail.cell.cap) }) }}. <template v-if="detail.cell.days < 400">{{ t('lasts', { n: detail.cell.days < 10 ? num(detail.cell.days, 1) : Math.floor(detail.cell.days) }) }}.</template></p>
+      <p><b>{{ num(detail.cell.v) }}</b> {{ ui.res === 'energy' ? 'kWh' : t('unit.' + ui.res) }}. {{ t('cap', { n: num(detail.cell.cap) }) }}. <template v-if="detail.cell.days < 400">{{ upper(t('lasts', { n: detail.cell.days < 10 ? num(detail.cell.days, 1) : Math.floor(detail.cell.days) })) }}.</template></p>
       <p :class="{ bad: detail.cell.n < -0.05 }">{{ detail.unit ? signed(detail.cell.n) + ' kW' : t('perDay', { n: signed(detail.cell.n) }) }}</p>
       <div class="two"><div><h3>{{ t('sources') }}</h3><dl><div v-for="[a, b] in detail.plus" :key="a"><dt>{{ a }}</dt><dd>+{{ num(b, 1) }}</dd></div></dl><p v-if="!detail.plus.length" class="dim">{{ t('none') }}</p></div>
       <div><h3>{{ t('uses') }}</h3><dl><div v-for="[a, b] in detail.minus" :key="a"><dt>{{ a }}</dt><dd>−{{ num(b, 1) }}</dd></div></dl><p v-if="!detail.minus.length" class="dim">{{ t('none') }}</p></div></div>

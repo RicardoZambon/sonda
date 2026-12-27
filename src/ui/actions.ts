@@ -1,6 +1,6 @@
 import type { Alert } from '../engine/alerts'
-import { callHelp, callHome, evening, helpTime, setPolicy, setShelter } from '../engine/game'
-import { t } from './i18n'
+import { callHelp, callHome, evening, helpTime, savedMods, setPolicy, setShelter } from '../engine/game'
+import { names, t } from './i18n'
 import { game, toast, touch, ui, type Tab } from './store'
 import * as sound from './sound'
 
@@ -19,7 +19,7 @@ export function act(a: Alert) {
     case 'shelter': return shelter(true)
     case 'unshelter': return shelter(false)
     case 'help': return help()
-    case 'saving': setPolicy(s, { saving: true }); return said(null)
+    case 'saving': { const off = [...new Set(savedMods(s).map((m) => t('mod.' + m.k).toLowerCase()))]; setPolicy(s, { saving: true }); said(null); toast(t('did.saving', { list: names(off) }), 7000); return }
     case 'nosaving': setPolicy(s, { saving: false }); return said(null)
     case 'rations': setPolicy(s, { rations: true }); return said(null)
     case 'call': return call()

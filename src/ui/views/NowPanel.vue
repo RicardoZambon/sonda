@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { GOALS } from '../../engine/goals'
-import { callError, eveningError, helpError } from '../../engine/game'
+import type { Kind } from '../../engine/types'
+import { callError, eveningError, helpError, metalsFor, SPEC } from '../../engine/game'
 import { EDGE } from '../../engine/flight'
 import { BODIES } from '../../engine/bodies'
 import { reward } from '../effects'
@@ -20,17 +21,21 @@ const under = computed(() => {
   if (m) return t('goalBuild', { n: Math.floor(m.build!.done / m.build!.need * 100) })
   if (id === 'probe' && p) return t('probeOn', { n: span(p.t1 - s.t) })
   if (id === 'mine') return t('goalMined', { a: Math.floor(s.stats.mined), b: 20 })
-  if (f?.kind === 'cruise' && (f.dest === id || BODIES[f.dest]?.group === id || (id === 'edge' && f.dest === EDGE))) return t('goalFly', { n: span(f.total - f.prog) })
+  if (f?.kind === 'cruise' && (f.dest === id || BODIES[f.dest]?.group === id || (id === 'edge' && f.dest === EDGE))) return t('goalFly', { n: span(f.total - f.prog + (f.delay ?? 0)) })
   return ''
 })
+const low = (x: string) => /^(A |O )/.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1)
 const got = computed(() => { void ui.v; const g = game().goalsDone.at(-1); return g ? t('goal.' + g.id) + '. ' + reward(g.id) : '' })
+const fresh = computed(() => { void ui.v; const s = game(), g = s.goalsDone.at(-1); return !!g && s.t - g.t < 2 })
+/** A goal that is a module asks for metals and parts. */
+const lack = computed(() => { void ui.v; const s = game(), id = goal.value?.id ?? '', k = (KIND[id] ?? id) as Kind; if (!SPEC[k] || s.mods.some((m) => m.k === k)) return ''; if (s.knowledge < SPEC[k].know) return t('needsKnow', { n: SPEC[k].know }); const a = Math.ceil(metalsFor(s, k) - s.res.metals), b = Math.ceil(SPEC[k].parts - s.res.parts); return a > 0 ? t('lackMetals', { n: a }) : b > 0 ? t('lackParts', { n: b }) : '' })
 const TO: Record<string, string> = { moon: 'moon', probe: 'moon', mars: 'mars', saturn: 'saturn', edge: EDGE }
 function toMap() { const s = game(), id = goal.value!.id; ui.tab = 'now'; open('map'); ui.stars = id === 'star' || id === 'chain' || id === 'atlas'; ui.star = null; const b = id === 'mine' ? s.at ?? 'moon' : TO[id] ?? null; ui.body = b && b !== s.flight?.dest ? b : null }
 const errs = computed(() => { void ui.v; const s = game(); return { call: callError(s), eve: eveningError(s), help: helpError(s) } })
 </script>
 <template>
   <section class="now pad">
-    <p v-if="ui.halt && !ui.running" class="halt" role="status"><Icon n="pause" />{{ t('halt.' + ui.halt) }}<template v-if="ui.halt === 'goal'"> {{ got }}</template></p>
+    <p v-if="ui.halt && !ui.running" class="halt" role="status"><Icon n="pause" /><span>{{ t('halt.' + ui.halt) }}<template v-if="fresh">{{ ' ' + (ui.halt === 'goal' ? '' : t('halt.goal') + ' ') + got }}</template></span></p>
     <h2>{{ t('now') }}</h2>
     <p v-if="!list.length" class="well"><Icon n="check" />{{ t('allWell') }}</p>
     <ul v-else class="alerts" aria-live="polite">
@@ -45,7 +50,7 @@ const errs = computed(() => { void ui.v; const s = game(); return { call: callEr
       <li v-if="list.length > 7" class="dim">{{ t('more', { n: list.length - 7 }) }}</li>
     </ul>
     <div v-if="goal" class="patch">
-      <small>{{ t('goal') }}</small><b>{{ t('goal.' + goal.id) }}</b><p v-if="under" class="under">{{ under }}</p><p v-if="!under || goal.id === 'mine'">{{ t('goalText.' + goal.id) }}</p>
+      <small>{{ t('goal') }}</small><b>{{ t('goal.' + goal.id) }}</b><p v-if="under" class="under">{{ under }}</p><p v-if="!under || goal.id === 'mine'">{{ t('goalText.' + goal.id) }}</p><p v-if="lack" class="under">{{ lack }}</p>
       <button v-if="['moon', 'mars', 'belt', 'jupiter', 'saturn', 'edge', 'star', 'world', 'page', 'light', 'chain', 'harbour', 'atlas', 'probe', 'mine'].includes(goal.id)" @click="toMap">{{ t('openMap') }}</button>
       <button v-else @click="ui.tab = 'now'; open('build')">{{ t('tab.build') }}</button>
     </div>
@@ -56,6 +61,7 @@ const errs = computed(() => { void ui.v; const s = game(); return { call: callEr
       <button :disabled="!!errs.eve" :title="errs.eve ? t('err.' + errs.eve) : ''" @click="together"><Icon n="evening" />{{ t('act.evening') }}</button>
       <button :disabled="!!errs.help" :title="errs.help ? t('err.' + errs.help) : t('helpAbout', { n: helpDays() })" @click="help"><Icon n="help" />{{ t('act.help') }}</button>
     </div>
+    <p v-for="[k, e] in [['call', errs.call], ['evening', errs.eve], ['help', errs.help]].filter((x) => x[1])" :key="k!" class="dim why">{{ t('act.' + k) }}: {{ low(t('err.' + e)) }}</p>
     <p v-if="game().drone" class="dim">{{ t('drone', { n: Math.ceil((game().drone!.t - game().t) / 24) }) }}</p>
     <p v-else-if="!errs.help" class="dim">{{ t('helpAbout', { n: num(helpDays()) }) }}</p>
   </section>

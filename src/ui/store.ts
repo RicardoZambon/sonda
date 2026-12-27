@@ -35,6 +35,9 @@ export function toast(text: string, ms = 2600) { ui.toast = text; clearTimeout(t
 let toastTimer = 0
 export const blocked = () => !S || !!S.over || !!S.event || !!ui.result || !!ui.modal
 export function run(on: boolean) { if (on && blocked()) return; ui.running = on; if (on) { ui.halt = ''; if (S) S.pause = null } touch() }
+/** After a decision time goes on, if it ran before and nothing urgent waits. */
+export function resume() { if (flowing && !blocked() && !list.value.some((a) => a.lv > 2)) run(true) }
+let flowing = false
 export function setSpeed(n: number) { ui.speed = n; if (!ui.running) run(true) }
 
 let last = 0, debt = 0, seen = 0, saved = 0, told0 = 0
@@ -56,6 +59,7 @@ function frame(now: number) {
 }
 function stop(why: string) {
   if (!S) return
+  flowing = why.split(':')[0] === 'event'
   S.pause = null; ui.running = false; ui.halt = why.split(':')[0]
   const bad = ['fault', 'storm', 'low', 'critical', 'death', 'accident', 'radSick', 'over'].includes(ui.halt)
   sound.play(bad ? 'alarm' : ui.halt === 'event' ? 'bell' : 'good')
