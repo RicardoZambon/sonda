@@ -37,7 +37,7 @@ const forecast = computed(() => {
 })
 const sites = computed(() => { void ui.v; const s = game(); return body.value ? sitesOf(s, body.value.id).map((x, i) => ({ ...x, i, range: siteRange(s, body.value!.id, i), mark: body.value!.sites[i].mark })) : [] })
 const probe = computed(() => { void ui.v; return game().probes.find((p) => p.target === ui.body) })
-const dist = computed(() => { void ui.v; const s = game(); return body.value && body.value.sys === s.sys ? len(sub(s.pos, posAU(body.value.id, jd(s)))) : 0 })
+const dist = computed(() => { void ui.v; const s = game(); return body.value && body.value.sys === s.sys && body.value.id !== s.at ? len(sub(s.pos, posAU(body.value.id, jd(s)))) : 0 })
 const star = computed(() => ui.star ? STAR[ui.star] : null)
 const near = computed(() => { void ui.v; const s = game(); return STARS.filter((x) => x.id !== s.sys).map((x) => ({ x, d: starDistance(s.sys, x.id) })).sort((a, b) => a.d - b.d) })
 function go() { const s = game(), e = depart(s, ui.body!, chosen.value!.mode); if (e) { toast(t('err.' + e)); return } ui.body = null; ui.tab = 'now'; touch(); run(true) }
@@ -101,7 +101,7 @@ const lightText = (l: number) => short(l * 100) + '%'
         <ul class="check">
           <li :class="forecast.bad.length ? 'bad' : 'good'"><Icon :n="forecast.bad.length ? 'alert' : 'check'" />{{ forecast.bad.length ? t('supBad', { list: names(forecast.bad) }) : t('supOk') }}</li>
           <li v-if="forecast.dry !== null" class="bad"><Icon n="water" />{{ t('dryThere', { n: forecast.dry }) }}</li>
-          <li :class="forecast.a < forecast.b ? 'bad' : 'good'"><Icon n="energy" />{{ t('powerThere', { a: Math.round(forecast.a), b: Math.round(forecast.b) }) }}. {{ t('lightThere') }}: {{ lightText(chosen.light) }}. <template v-if="forecast.a < forecast.b">{{ t('powerThereBad') }}</template></li>
+          <li :class="forecast.a < forecast.b ? 'bad' : 'good'"><Icon n="energy" />{{ t('powerThere', { a: Math.round(forecast.a), b: Math.round(forecast.b) }) }}. {{ t('lightArrive') }}: {{ lightText(chosen.light) }}. <template v-if="forecast.a < forecast.b">{{ t('powerThereBad') }}</template></li>
           <li v-if="chosen.push" class="good"><Icon n="drive" />{{ t('pushOn') }}</li>
           <li v-if="STAR[game().sys].lum / chosen.minSun ** 2 > 4 && chosen.minSun < len(game().pos) * 0.8" class="bad"><Icon n="sun" />{{ t('nearSun', { n: num(chosen.minSun, 2) }) }}</li>
         </ul>
@@ -116,7 +116,8 @@ const lightText = (l: number) => short(l * 100) + '%'
           <p>{{ x.left <= 0 ? t('err.empty') : x.cert < 0.35 ? t('unknownAmount') : t('amountIs', { a: x.range[0], b: x.range[1] }) }}<small>{{ t('certainty', { n: Math.round(x.cert * 100) }) }}</small></p></div>
           <button v-if="ui.body === game().at && x.left > 0" :class="{ on: game().mining === x.i }" :disabled="x.cert < MINE_CERT" @click="dig(x.i)">{{ t(game().mining === x.i ? 'stop' : 'mine') }}</button></li>
       </ul>
-      <p v-if="ui.body === game().at && sites.some((x) => x.cert < MINE_CERT)" class="dim">{{ t('err.needProbe') }}</p>
+      <p v-if="ui.body === game().at && sites.some((x) => x.cert < MINE_CERT)" class="dim">{{ t('certNeed', { n: MINE_CERT * 100 }) }}</p>
+      <p v-if="sites.some((x) => x.mark === 'invented')" class="dim">{{ t('madeSite') }}</p>
       <p v-if="sites.some((x) => landingCost(body!.id, x.k))" class="dim">{{ t('heavy') }}</p>
       <p v-if="probe" class="here"><Icon n="probes" />{{ t('probeOn', { n: span(probe.t1 - game().t) }) }}</p>
       <template v-else-if="sites.length && body.id !== 'earth'"><button :disabled="!!probeErr || game().flight?.kind === 'needle'" @click="send"><Icon n="probes" />{{ t('sendProbe', { n: Math.max(1, Math.ceil(probeTime(game(), body.id) / 24)) }) }}<small>{{ PROBE.parts }} {{ t('res.parts').toLowerCase() }}, {{ PROBE.fuel }} {{ t('fuelCost') }}</small></button><p v-if="probeErr" class="dim">{{ t('err.' + probeErr) }}</p></template>
@@ -124,7 +125,7 @@ const lightText = (l: number) => short(l * 100) + '%'
       <p v-if="has('fact.' + body.id)">{{ t('fact.' + body.id) }}</p>
       <template v-if="body.star"><p>{{ t(body.star.min ? 'massMin' : 'mass') }}: {{ body.star.m ? t('earths', { n: num(body.star.m, 1) }) : '?' }}. {{ t('foundIn', { n: String(body.star.year ?? '?') }) }}.</p><p class="dim"><template v-if="!body.star.tr">{{ t('radius') }}: {{ t('sizeGuess') }}. </template>{{ t('phase') }}.</p></template>
       <dl v-if="body.mark !== 'invented'" class="facts">
-        <div><dt>{{ t('distance') }}</dt><dd>{{ short(dist) }} {{ t('auUnit') }}</dd></div>
+        <div v-if="dist"><dt>{{ t('distance') }}</dt><dd>{{ short(dist) }} {{ t('auUnit') }}</dd></div>
         <div><dt>{{ t('radius') }}</dt><dd>{{ num(body.r, body.r < 20 ? 1 : 0) }} km</dd></div>
         <div v-if="body.g !== null"><dt>{{ t('gravity') }}</dt><dd>{{ short(body.g) }} g</dd></div>
         <div><dt>{{ t('period') }}</dt><dd>{{ Math.abs(body.per) > 1000 ? t('years', { n: num(Math.abs(body.per) / 365.25, 1) }) : t('daysLeft', { n: num(Math.abs(body.per), 2) }) }}</dd></div>

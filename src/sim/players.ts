@@ -13,7 +13,7 @@ export type Style = 'careful' | 'greedy' | 'careless' | 'idle'
 export interface Player { style: Style; layout: 'near' | 'spread' | 'random'; route: string[]; mode: Mode; rng: number; leg: number; arrived: number; calledHelp: number }
 export const ROUTES: Record<string, string[]> = {
   classic: ['moon', 'mars', 'psyche', 'ceres', 'callisto', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
-  belt: ['moon', 'vesta', 'ceres', 'psyche', 'hygiea', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
+  belt: ['moon', 'vesta', 'ceres', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
   sunward: ['moon', 'mercury', 'mars', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
   jupiter: ['moon', 'mars', 'callisto', 'ganymede', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
   outer: ['moon', 'mars', 'callisto', 'titania', 'uranus', 'edge', 'barnard', 'barnard/e', 'barnard/x', 'edge', 'proxima', 'proxima/b'],

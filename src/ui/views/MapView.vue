@@ -14,6 +14,8 @@ const props = defineProps<{ mode: Mode }>()
 const box = ref<HTMLDivElement>(), canvas = ref<HTMLCanvasElement>()
 /** px per AU, centre in AU; for the stars: px per light-year, yaw and pitch. */
 const cam = { k: 90, x: 0, y: 0, tk: 90, tx: 0, ty: 0 }, sky = { k: 22, tk: 22, yaw: 0.6, pitch: 0.45 }
+/** The engine moves a ship in orbit only every few hours. The map shows it at its world. */
+const shipAt = (s: State) => s.at ? posAU(s.at, jd(s)) : s.pos
 let raf = 0, last = 0, hits: { id: string; x: number; y: number; r: number }[] = [], orbits = new Map<string, Vec[]>(), sizer: ResizeObserver
 function ring(id: string, now: number): Vec[] {
   let o = orbits.get(id); if (o) return o
@@ -27,12 +29,16 @@ function ring(id: string, now: number): Vec[] {
   for (let i = 1; i <= n; i++) { const p = at(i / n - 0.5); cut((i - 1) / n - 0.5, last, i / n - 0.5, p, 7); last = p }
   orbits.set(id, o); return o
 }
+/** A close view travels with the planet in its middle. */
+let hold: { id: string; v: Vec } | null = null
+function follow(s: State) { if (!hold || BODIES[hold.id].sys !== s.sys) return; const v = posAU(hold.id, jd(s)), dx = v[0] - hold.v[0], dy = v[1] - hold.v[1]; hold.v = v; cam.x += dx; cam.y += dy; cam.tx += dx; cam.ty += dy }
 function home(jump = false) {
+  hold = null
   const s = game(), el = box.value; if (!s || !el) return
-  const aim = ui.body ?? s.flight?.dest
+  const aim = ui.body ?? s.flight?.dest, here = shipAt(s)
   const m = Math.min(el.clientWidth, el.clientHeight - 100) / 2, d = len(s.pos)
   // A target in the same neighbourhood gets a close view.
-  if (aim && BODIES[aim]?.sys === s.sys) { const v = posAU(aim, jd(s)), near = len(sub(v, s.pos)); if (near < 0.02 && (near > 0 || BODIES[aim].parent)) { const e = BODIES[aim], c = e.parent ? posAU(e.parent, jd(s)) : v; cam.tk = m / Math.max(near * 1.7, len(sub(v, c)) * 1.5); cam.tx = c[0]; cam.ty = c[1]; if (jump || ui.calm) { cam.k = cam.tk; cam.x = cam.tx; cam.y = cam.ty } return } }
+  if (aim && BODIES[aim]?.sys === s.sys) { const v = posAU(aim, jd(s)), near = len(sub(v, here)); if (near < 0.02 && (near > 0 || BODIES[aim].parent)) { const e = BODIES[aim], c = e.parent ? posAU(e.parent, jd(s)) : v; cam.tk = m / Math.max(near * 1.7, len(sub(v, c)) * 1.5); cam.tx = c[0]; cam.ty = c[1]; hold = { id: e.parent ?? aim, v: c }; if (jump || ui.calm) { cam.k = cam.tk; cam.x = cam.tx; cam.y = cam.ty } return } }
   const focus = ui.body && BODIES[ui.body]?.sys === s.sys ? len(posAU(ui.body, jd(s))) : ui.body === EDGE ? needleEdge(s.sys) : 0
   const inner = s.sys === 'sol' ? 1.7 : Math.max(...bodiesOf(s.sys).map((b) => b.a)) * 1.15
   cam.tk = m / Math.max(inner, d * 1.18, focus * 1.12); cam.tx = 0; cam.ty = 0
@@ -41,14 +47,14 @@ function home(jump = false) {
 function draw(now: number) {
   raf = requestAnimationFrame(draw)
   const el = canvas.value, s = game(); if (!el || !s || !box.value) return
-  const dt = Math.min(0.06, (now - last) / 1000); last = now
+  const dt = Math.min(1, (now - last) / 1000); last = now
   const w = box.value.clientWidth, h = box.value.clientHeight, dpr = Math.min(2, devicePixelRatio || 1)
   if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr) }
   const c = el.getContext('2d')!; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#0f1433'; c.fillRect(0, 0, w, h)
   // Dark cloth: a fine weave.
   c.strokeStyle = 'rgba(148,184,255,.035)'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < w; i += 6) { c.moveTo(i + 0.5, 0); c.lineTo(i + 0.5, h) } for (let i = 0; i < h; i += 6) { c.moveTo(0, i + 0.5); c.lineTo(w, i + 0.5) } c.stroke()
   hits = []; const e = 1 - Math.exp(-dt * 7)
-  if (ui.stars) { sky.k += (sky.tk - sky.k) * e; stars(c, s, w, h) } else { cam.k *= (cam.tk / cam.k) ** e; cam.x += (cam.tx - cam.x) * e; cam.y += (cam.ty - cam.y) * e; system(c, s, w, h, now / 1000) }
+  if (ui.stars) { sky.k += (sky.tk - sky.k) * e; stars(c, s, w, h) } else { follow(s); const k0 = cam.k; cam.k *= (cam.tk / cam.k) ** e; const f = (1 - e) * Math.min(1, k0 / cam.k); cam.x = cam.tx + (cam.x - cam.tx) * f; cam.y = cam.ty + (cam.y - cam.ty) * f; system(c, s, w, h, now / 1000) }
 }
 function stitches(c: CanvasRenderingContext2D, pts: [number, number][], color: string, width = 2.6) { c.setLineDash([8, 6]); c.lineCap = 'round'; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.strokeStyle = color; c.lineWidth = width; c.stroke(); c.setLineDash([]); c.lineCap = 'butt' }
 const placed: [number, number, number, number][] = []
@@ -89,7 +95,7 @@ function system(c: CanvasRenderingContext2D, s: State, w: number, h: number, tim
     label(c, bodyName(b.id), x, y, sel ? INK.cream : '#d9d6ea', rank(b.id) <= 0 ? 13 : 11.500, sel); hits.push({ id: b.id, x, y, r: r + 3 })
   }
   for (const p of s.probes) { const q = (s.t - p.t0) / (p.t1 - p.t0), [x, y] = P([p.from[0] + (p.to[0] - p.from[0]) * q, p.from[1] + (p.to[1] - p.from[1]) * q, 0]); icon(c, 'probes', x, y, 14, INK.blue) }
-  const [sx, sy] = P(s.pos), beat = ui.calm ? 0 : Math.sin(time * 3) * 2
+  const [sx, sy] = P(shipAt(s)), beat = ui.calm ? 0 : Math.sin(time * 3) * 2
   c.beginPath(); c.arc(sx, sy, 11 + beat, 0, 7); c.strokeStyle = INK.amber; c.lineWidth = 2; c.stroke(); c.beginPath(); c.moveTo(sx + 5, sy); c.lineTo(sx - 4, sy - 4); c.lineTo(sx - 4, sy + 4); c.fillStyle = INK.amber; c.fill()
 }
 function stars(c: CanvasRenderingContext2D, s: State, w: number, h: number) {
@@ -119,7 +125,7 @@ function stars(c: CanvasRenderingContext2D, s: State, w: number, h: number) {
 watch(() => [ui.stars, game()?.sys], () => { orbits.clear(); home() })
 watch(() => ui.body, (b) => { const s = game(); if (!b || !s) return; if (b === EDGE) { home(); return } const body = BODIES[b]; if (!body || body.sys !== s.sys) return
   const v = posAU(b, jd(s)), m = Math.min(box.value!.clientWidth, box.value!.clientHeight) / 2, x = Math.abs(v[0] - cam.tx) * cam.tk, y = Math.abs(v[1] - cam.ty) * cam.tk
-  if (x > box.value!.clientWidth / 2 - 24 || y > box.value!.clientHeight / 2 - 24 || len(v) * cam.tk < m * 0.08 || (len(sub(v, s.pos)) < 0.02 && len(sub(v, s.pos)) * cam.tk < 60) || cam.tk > 20 * m / Math.max(len(v), 0.05)) home() })
+  if (x > box.value!.clientWidth / 2 - 24 || y > box.value!.clientHeight / 2 - 24 || len(v) * cam.tk < m * 0.08 || (len(sub(v, shipAt(s))) < 0.02 && len(sub(v, shipAt(s))) * cam.tk < 60) || cam.tk > 20 * m / Math.max(len(v), 0.05)) home() })
 onMounted(() => { home(true); raf = requestAnimationFrame(draw); sizer = new ResizeObserver(() => home(true)); sizer.observe(box.value!) })
 onBeforeUnmount(() => { cancelAnimationFrame(raf); sizer.disconnect() })
 
@@ -131,7 +137,7 @@ function zoom(f: number, at?: { x: number; y: number }) {
   const wx = cam.tx + (p.x - w / 2) / cam.tk, wy = cam.ty - (p.y - h / 2) / cam.tk
   cam.tx = wx - (p.x - w / 2) / k; cam.ty = wy + (p.y - h / 2) / k; cam.tk = k
 }
-function focus() { const s = game(); const v = ui.body && BODIES[ui.body]?.sys === s.sys ? posAU(ui.body, jd(s)) : s.pos; cam.tx = v[0]; cam.ty = v[1] }
+function focus() { const s = game(); const v = ui.body && BODIES[ui.body]?.sys === s.sys ? posAU(ui.body, jd(s)) : shipAt(s); cam.tx = v[0]; cam.ty = v[1] }
 function down(e: PointerEvent) { canvas.value!.setPointerCapture(e.pointerId); fingers.set(e.pointerId, pos(e)); if (fingers.size === 1) moved = 0; pinch = 0 }
 function drag(e: PointerEvent) {
   const f = fingers.get(e.pointerId); if (!f) return

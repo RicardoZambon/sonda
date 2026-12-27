@@ -6,9 +6,10 @@ import * as sound from './sound'
 
 const said = (e: string | null) => { if (e) toast(t('err.' + e)); else sound.play('tap'); touch() }
 export function shelter(on: boolean) { setShelter(game(), on); said(null) }
-export const call = () => said(callHome(game()))
-export const together = () => said(evening(game()))
-export const help = () => said(callHelp(game()))
+const good = (e: string | null, k: string) => { said(e); if (!e) toast(t(k)) }
+export const call = () => good(callHome(game()), 'did.call')
+export const together = () => good(evening(game()), 'did.evening')
+export const help = () => good(callHelp(game()), 'did.help')
 export const helpDays = () => Math.ceil(helpTime(game()) / 24)
 export function open(tab: Tab) { ui.tab = ui.tab === tab && !ui.mod && !ui.person ? 'now' : tab; ui.mod = ui.person = null; ui.place = null; ui.res = null }
 /** The button of an alert. */

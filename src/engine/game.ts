@@ -5,7 +5,7 @@ import { answer, eventStep } from './events'
 import { askHarbour, chain, HARBOUR, harbourError, jumpCost, knows, LIGHT, lightError, reachOf, startLight, survey } from './skies'
 import { linked, talent } from './village'
 import { aim, EDGE, flightTime, jd, meet, needleHours, plan, shipPos, starDistance } from './flight'
-import { goalStep, nextGoal } from './goals'
+import { goalStep, learnStep, nextGoal } from './goals'
 import { batteryCap, capacity, count, H, isOuter, mod, near, NEEDLE_KWH, paths, placeError, REACTOR_KW, ready, SOLAR_KW, SOLAR_MAX, SPEC, W, works } from './modules'
 import { len, lightAt, needleEdge, posAU, sub } from './orbits'
 import { between, pick, rand, seeded } from './rng'
@@ -278,7 +278,7 @@ export function tick(s: State) {
   if (!alive(s).length) { s.over = { t: s.t, cause: s.crew.slice().sort((a, b) => (b.died?.t ?? 0) - (a.died?.t ?? 0))[0]?.died?.cause ?? 'illness' }; log(s, 'over', {}, 3); halt(s, 'over'); s.event = null; return }
   if (s.stats.lost > before) s.event = { id: 'farewell', t: s.t, who: [s.crew.filter((p) => p.died).sort((a, b) => b.died!.t - a.died!.t)[0].id] }
   eventStep(s, LEVEL[s.level].event)
-  goalStep(s)
+  goalStep(s); learnStep(s)
   warnStep(s)
 }
 /** Early warnings that stop the clock once, not every hour. */

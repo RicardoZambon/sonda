@@ -135,3 +135,7 @@ fieldset { border: 0; display: grid; gap: 3px; } legend { color: var(--dim); mar
 .ship .placing small { display: block; color: #4a3f63; font-weight: 600; }
 .pad > .flip { width: auto; justify-self: start; align-self: flex-start; padding-inline: 16px; }
 .pad > button:has(small) { flex-wrap: wrap; } .pad > button small { flex-basis: 100%; text-align: left; }
+.fx { display: flex; flex-wrap: wrap; gap: 6px; } .fx span { background: var(--fold); padding: 3px 10px; border-radius: 12px; font-size: .92rem; }
+.patch .under { color: var(--cream); font-weight: 600; }
+.duty thead th { font-size: .7rem; padding: 2px 1px; }
+@media (min-width: 941px) and (max-width: 1500px) { .stock { grid-template: "i v" auto "n n" auto "d d" auto / auto 1fr; } .stock b { text-align: right; } }

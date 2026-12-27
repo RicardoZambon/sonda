@@ -11,7 +11,7 @@ export const RATE = [0, 1, 8, 24, 120, 240]
 let S: State | null = null
 export const ui = reactive({
   v: 0, running: false, speed: 2, tab: 'now' as Tab, mod: null as number | null, person: null as number | null, place: null as Kind | null, body: null as string | null, star: null as string | null, stars: false,
-  res: null as string | null, modal: null as null | 'menu' | 'codex' | 'welcome' | 'won' | 'won2', sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, halt: '' as string, toast: '' as string, result: null as null | { k: string; p: Record<string, string | number> }, fresh: null as number | null,
+  res: null as string | null, modal: null as null | 'menu' | 'codex' | 'welcome' | 'won' | 'won2', sound: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, halt: '' as string, toast: '' as string, result: null as null | { k: string; p: Record<string, string | number>; fx?: string[] }, fresh: null as number | null,
 })
 export const game = (): State => { void ui.v; return S! }
 export const playing = computed(() => { void ui.v; return !!S })
@@ -22,7 +22,7 @@ const KEY = 'sonda.', slots = ['auto', '1', '2', '3']
 const store = { get: (k: string) => { try { return localStorage.getItem(KEY + k) } catch { return null } }, set: (k: string, v: string) => { try { localStorage.setItem(KEY + k, v); return true } catch { return false } } }
 export function readSlots() { void ui.v; return slots.map((id) => { const x = store.get('save.' + id), r = x ? read(x) : { s: null, err: null }; return { id, ...r, old: !!r.s && !x!.includes(`"v":${VERSION}`) } }) }
 export function saveTo(id: string) { if (!S || S.over) return false; const ok = store.set('save.' + id, dump(S)); touch(); return ok }
-function enter(s: State) { S = s; ui.toast = ''; ui.running = false; ui.halt = ''; ui.mod = ui.person = ui.fresh = null; ui.place = null; ui.body = ui.star = null; ui.stars = s.sys !== 'sol' && false; ui.tab = 'now'; ui.modal = null; ui.result = null; ui.res = null; touch() }
+function enter(s: State) { S = s; told0 = s.t; ui.toast = ''; ui.running = false; ui.halt = ''; ui.mod = ui.person = ui.fresh = null; ui.place = null; ui.body = ui.star = null; ui.stars = s.sys !== 'sol' && false; ui.tab = 'now'; ui.modal = null; ui.result = null; ui.res = null; touch() }
 /** Opens a save. Returns null, or the reason why it does not open. */
 export function loadText(text: string) { const r = read(text); if (r.s) enter(r.s); return r.err }
 export const loadFrom = (id: string) => loadText(store.get('save.' + id) ?? '')
@@ -37,7 +37,7 @@ export const blocked = () => !S || !!S.over || !!S.event || !!ui.result || !!ui.
 export function run(on: boolean) { if (on && blocked()) return; ui.running = on; if (on) { ui.halt = ''; if (S) S.pause = null } touch() }
 export function setSpeed(n: number) { ui.speed = n; if (!ui.running) run(true) }
 
-let last = 0, debt = 0, seen = 0, saved = 0
+let last = 0, debt = 0, seen = 0, saved = 0, told0 = 0
 function frame(now: number) {
   requestAnimationFrame(frame)
   const dt = Math.min(0.25, (now - last) / 1000); last = now
@@ -50,6 +50,7 @@ function frame(now: number) {
     if (S.pause) { stop(S.pause); break }
     if (performance.now() - t0 > 14) { debt = Math.min(debt, 2); break }
   }
+  if (S.log.length && S.t !== told0) { for (let i = S.log.length - 1; i >= 0 && S.log[i].t > told0; i--) if (S.log[i].k === 'unlocked' || S.log[i].k === 'learned') toast(t('log.' + S.log[i].k, S.log[i].p), 6000); told0 = S.t }
   if (now - seen > 125) { seen = now; touch() }
   if (S.t - saved > 240 || S.t < saved) { saved = S.t; saveTo('auto') }
 }

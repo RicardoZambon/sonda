@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Mode } from '../engine/types'
 import { open } from './actions'
 import { t } from './i18n'
@@ -19,6 +19,9 @@ import StartView from './views/StartView.vue'
 import TopBar from './views/TopBar.vue'
 
 const mode = ref<Mode>('normal'), TABS: [Tab, string][] = [['now', 'ship'], ['crew', 'crew'], ['build', 'build'], ['map', 'map'], ['log', 'log']]
+const right = ref<HTMLElement>()
+// A new panel starts at its top.
+watch(() => [ui.tab, ui.mod, ui.person, ui.body, ui.star, ui.stars], async () => { await nextTick(); if (right.value) right.value.scrollTop = 0 })
 function key(e: KeyboardEvent) {
   if (!playing.value || e.ctrlKey || e.metaKey || e.altKey) return
   const el = e.target as HTMLElement
@@ -39,7 +42,7 @@ onMounted(() => addEventListener('keydown', key)); onBeforeUnmount(() => removeE
     <nav class="tabs" role="tablist"><button v-for="[k, i] in TABS" :key="k" role="tab" :aria-selected="ui.tab === k" :class="[{ on: ui.tab === k }, 't-' + k]" @click="k === 'now' ? (ui.tab = 'now', ui.mod = ui.person = null) : open(k)"><Icon :n="i" /><span>{{ t(k === 'now' ? 'tab.ship' : 'tab.' + k) }}</span><i v-if="k === 'now' && list.some((a) => a.lv > 1)" class="dot">{{ list.filter((a) => a.lv > 1).length }}</i></button></nav>
     <aside class="left"><NowPanel /></aside>
     <main class="view"><MapView v-if="ui.tab === 'map' && ui.mod === null && ui.person === null" :mode="mode" /><ShipView v-else /></main>
-    <aside class="right">
+    <aside ref="right" class="right">
       <PersonPanel v-if="ui.person !== null" /><ModPanel v-else-if="ui.mod !== null" />
       <CrewPanel v-else-if="ui.tab === 'crew'" /><BuildPanel v-else-if="ui.tab === 'build'" /><DestPanel v-else-if="ui.tab === 'map'" v-model="mode" /><LogPanel v-else-if="ui.tab === 'log'" />
     </aside>

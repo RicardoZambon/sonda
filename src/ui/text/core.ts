@@ -17,10 +17,10 @@ export const CORE: Dict = {
   'about.workshop': ['Transforma metais em peças. Consertos perto dela ou de um depósito são mais rápidos.', 'Turns metals into parts. Repairs near it or near a store go faster.'],
   'about.medbay': ['O tratamento aqui é quase duas vezes mais rápido.', 'Treatment here is almost twice as fast.'],
   'about.storage': ['Mais espaço para tudo. A água guardada nas paredes faz dele o melhor abrigo em tempestades.', 'More room for everything. The water in its walls makes it the best shelter in a storm.'],
-  'about.probes': ['Lança sondas que mostram o que existe em outros mundos. Precisa de parede livre.', 'Launches probes that show what other worlds hold. Needs open wall.'],
-  'about.airlock': ['Saída para mineração, resgates e conserto dos painéis. Precisa de parede livre.', 'The way out for mining, rescues and panel repairs. Needs open wall.'],
+  'about.probes': ['Lança sondas que mostram o que existe em outros mundos. Precisa de espaço livre acima ou abaixo.', 'Launches probes that show what other worlds hold. Needs open space above or below.'],
+  'about.airlock': ['Saída para mineração, resgates e conserto dos painéis. Precisa de espaço livre acima ou abaixo.', 'The way out for mining, rescues and panel repairs. Needs open space above or below.'],
   'about.lab': ['O estudo aqui aumenta o conhecimento, que libera novos módulos.', 'Study here raises knowledge, which unlocks new modules.'],
-  'about.refinery': ['Transforma gelo em combustível. Gasta muita energia: funciona melhor perto do Sol ou com reator.', 'Turns ice into fuel. It uses much power: it works best near the Sun or with a reactor.'],
+  'about.refinery': ['Transforma gelo em combustível. Trabalhando, gasta mais 14 kW: funciona melhor perto do Sol ou com reator.', 'Turns ice into fuel. At work it uses 14 kW more: it works best near the Sun or with a reactor.'],
   'about.needle': ['Costura dois pontos distantes do espaço. É a única invenção impossível deste jogo. Pede 2400 kWh, hélio-3 e distância da estrela.', 'Stitches two far points of space. It is the only impossible invention in this game. It asks for 2400 kWh, helium-3 and distance from the star.'],
   // Resources
   'res.energy': ['Energia', 'Energy'], 'res.oxygen': ['Oxigênio', 'Oxygen'], 'res.water': ['Água', 'Water'], 'res.food': ['Alimento', 'Food'], 'res.parts': ['Peças', 'Parts'], 'res.metals': ['Metais', 'Metals'], 'res.ice': ['Gelo', 'Ice'], 'res.fuel': ['Combustível', 'Fuel'], 'res.helium': ['Hélio-3', 'Helium-3'],

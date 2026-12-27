@@ -39,7 +39,7 @@ const detail = computed(() => {
   const by = (a: [string, number], b: [string, number]) => b[1] - a[1]
   return { cell: cells.value.find((c) => c.k === k)!, plus: plus.sort(by), minus: minus.sort(by), unit: k === 'energy' ? 'kW' : '' }
 })
-const lasts = (c: Cell) => c.days < 400 ? (c.days < 2 ? t('hoursLeft', { n: Math.max(0, Math.floor(c.days * 24)) }) : t('daysLeft', { n: Math.floor(c.days) })) : c.n > 0.05 ? t('grows') : t('steady')
+const lasts = (c: Cell) => c.n > 0.05 && c.v >= c.cap * 0.995 ? t('isFull') : c.days < 400 ? (c.days < 2 ? t('hoursLeft', { n: Math.max(0, Math.floor(c.days * 24)) }) : t('daysLeft', { n: Math.floor(c.days) })) : c.n > 0.05 ? t('grows') : t('steady')
 const val = (c: Cell) => c.k === 'energy' ? Math.round(c.v / c.cap * 100) + '%' : num(c.v)
 function go() { sound.wake(); sound.play('tap'); run(!ui.running) }
 </script>

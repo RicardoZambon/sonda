@@ -142,6 +142,6 @@ function up(e: PointerEvent) {
       <button :aria-label="t('zoomOut')" @click="zoom(0.77)"><Icon n="minus" /></button>
       <button :aria-label="t('center')" @click="fit()"><Icon n="center" /></button>
     </div>
-    <div v-if="ui.place" class="placing"><span>{{ t('placeHelp', { mod: '@mod.' + ui.place }) }} <small v-if="say.length"><template v-for="x in say" :key="x.k">{{ x.good ? '+' : '−' }} {{ t('nb.' + x.k) }}. </template></small><small v-else-if="signs">{{ t('placeSigns') }}</small></span><button @click="ui.place = null">{{ t('cancel') }}</button></div>
+    <div v-if="ui.place" class="placing"><span>{{ t('placeHelp', { mod: '@mod.' + ui.place }) }} <small v-if="say.length"><template v-for="x in say" :key="x.k">{{ x.good ? '+' : '−' }} {{ t('nb.' + x.k) }}. </template></small><small v-else>{{ t(signs ? 'placeSigns' : 'placeNear') }}</small></span><button @click="ui.place = null">{{ t('cancel') }}</button></div>
   </div>
 </template>

@@ -2,18 +2,35 @@
 import { computed } from 'vue'
 import { GOALS } from '../../engine/goals'
 import { callError, eveningError, helpError } from '../../engine/game'
+import { EDGE } from '../../engine/flight'
+import { BODIES } from '../../engine/bodies'
+import { reward } from '../effects'
 import { act, call, help, helpDays, look, open, shelter, together } from '../actions'
-import { names as join, num, t } from '../i18n'
+import { names as join, num, span, t } from '../i18n'
 import { game, list, ui } from '../store'
 import Icon from '../Icon.vue'
 
 const names = (ids: number[]) => join(ids.map((i) => game().crew.find((p) => p.id === i)?.name ?? ''))
 const goal = computed(() => GOALS[game().goal])
+const KIND: Record<string, string> = { bay: 'probes' }
+/** What is already on the way to the goal. The advice makes room for it. */
+const under = computed(() => {
+  void ui.v; const s = game(), id = goal.value?.id; if (!id) return ''
+  const f = s.flight, m = s.mods.find((m) => m.build && m.k === (KIND[id] ?? id)), p = s.probes[0]
+  if (m) return t('goalBuild', { n: Math.floor(m.build!.done / m.build!.need * 100) })
+  if (id === 'probe' && p) return t('probeOn', { n: span(p.t1 - s.t) })
+  if (id === 'mine') return t('goalMined', { a: Math.floor(s.stats.mined), b: 20 })
+  if (f?.kind === 'cruise' && (f.dest === id || BODIES[f.dest]?.group === id || (id === 'edge' && f.dest === EDGE))) return t('goalFly', { n: span(f.total - f.prog) })
+  return ''
+})
+const got = computed(() => { void ui.v; const g = game().goalsDone.at(-1); return g ? t('goal.' + g.id) + '. ' + reward(g.id) : '' })
+const TO: Record<string, string> = { moon: 'moon', probe: 'moon', mars: 'mars', saturn: 'saturn', edge: EDGE }
+function toMap() { const s = game(), id = goal.value!.id; ui.tab = 'now'; open('map'); ui.stars = id === 'star' || id === 'chain' || id === 'atlas'; ui.star = null; const b = id === 'mine' ? s.at ?? 'moon' : TO[id] ?? null; ui.body = b && b !== s.flight?.dest ? b : null }
 const errs = computed(() => { void ui.v; const s = game(); return { call: callError(s), eve: eveningError(s), help: helpError(s) } })
 </script>
 <template>
   <section class="now pad">
-    <p v-if="ui.halt && !ui.running" class="halt" role="status"><Icon n="pause" />{{ t('halt.' + ui.halt) }}</p>
+    <p v-if="ui.halt && !ui.running" class="halt" role="status"><Icon n="pause" />{{ t('halt.' + ui.halt) }}<template v-if="ui.halt === 'goal'"> {{ got }}</template></p>
     <h2>{{ t('now') }}</h2>
     <p v-if="!list.length" class="well"><Icon n="check" />{{ t('allWell') }}</p>
     <ul v-else class="alerts" aria-live="polite">
@@ -28,8 +45,8 @@ const errs = computed(() => { void ui.v; const s = game(); return { call: callEr
       <li v-if="list.length > 7" class="dim">{{ t('more', { n: list.length - 7 }) }}</li>
     </ul>
     <div v-if="goal" class="patch">
-      <small>{{ t('goal') }}</small><b>{{ t('goal.' + goal.id) }}</b><p>{{ t('goalText.' + goal.id) }}</p>
-      <button v-if="['moon', 'mars', 'belt', 'jupiter', 'saturn', 'edge', 'star', 'world', 'page', 'light', 'chain', 'harbour', 'atlas', 'probe', 'mine'].includes(goal.id)" @click="ui.tab = 'now'; open('map')">{{ t('openMap') }}</button>
+      <small>{{ t('goal') }}</small><b>{{ t('goal.' + goal.id) }}</b><p v-if="under" class="under">{{ under }}</p><p v-if="!under || goal.id === 'mine'">{{ t('goalText.' + goal.id) }}</p>
+      <button v-if="['moon', 'mars', 'belt', 'jupiter', 'saturn', 'edge', 'star', 'world', 'page', 'light', 'chain', 'harbour', 'atlas', 'probe', 'mine'].includes(goal.id)" @click="toMap">{{ t('openMap') }}</button>
       <button v-else @click="ui.tab = 'now'; open('build')">{{ t('tab.build') }}</button>
     </div>
     <h3>{{ t('together') }}</h3>
