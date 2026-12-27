@@ -1,0 +1,43 @@
+// Usage: npm run sim [-- runs years]   or   npm run sim -- watch style route seed
+import { jumpError, newGame, tick } from '../engine/game'
+import type { Level, State } from '../engine/types'
+import { act, describe, newPlayer, ROUTES, type Player, type Style } from './players'
+
+const args = process.argv.slice(2)
+export function play(style: Style, route: string, layout: Player['layout'], seed: number, level: Level, years: number, watch = 0): { s: State; p: Player; err: string | null } {
+  const s = newGame(seed, level), p = newPlayer(style, route, layout, seed), end = years * 365 * 24
+  let lastAt = s.at, trace: string[] = []
+  while (s.t < end && !s.over) {
+    if (s.t % 24 === 0 || s.event || s.pause) act(s, p)
+    tick(s)
+    if (s.at !== lastAt) { lastAt = s.at; if (s.at) p.arrived = s.t }
+    if (watch < 0 && s.t % 1200 === 0) { trace.push(String(Math.round(s.t / 24)).padStart(5) + (s.flight ? ' fly ' + s.flight.mode + ' ' : ' at ') + describe(s) + ' ch ' + (s.mods.find((m) => m.k === 'needle')?.charge ?? 0).toFixed(0) + ' err ' + jumpError(s, 'proxima') + ' leg ' + p.leg + ' building ' + s.mods.filter((m) => m.build).map((m) => m.k + m.build!.done.toFixed(0))); if (trace.length > 8) trace.shift() }
+    if (watch > 0 && s.t % (24 * watch) === 0) console.log(String(Math.round(s.t / 24)).padStart(5), describe(s))
+  }
+  if (watch < 0 && (s.over || !s.won)) console.log(`seed ${seed} ${s.over?.cause ?? 'no star'}\n` + trace.join('\n'))
+  for (const v of [...Object.values(s.res), s.battery, s.co2]) if (!Number.isFinite(v) || v < 0) return { s, p, err: 'bad number' }
+  return { s, p, err: null }
+}
+if (args[0] === 'why') for (let i = 1; i <= 5; i++) play(args[1] as Style, args[2], 'near', i, 'normal', Number(args[3] ?? 11), -1)
+else if (args[0] === 'watch') {
+  const { s } = play(args[1] as Style, args[2] ?? 'classic', 'near', Number(args[3] ?? 1), (args[4] ?? 'normal') as Level, Number(args[5] ?? 8), Number(args[6] ?? 60))
+  console.log(s.over, s.goalsDone.map((g) => g.id + '@' + Math.round(g.t / 24)).join(' '), s.stats)
+  console.log(s.crew.filter((c) => !c.alive).map((c) => c.name + ' ' + c.died!.cause + ' day ' + Math.round(c.died!.t / 24)))
+} else {
+  const runs = Number(args[0] ?? 12), years = Number(args[1] ?? 10), out: string[] = []
+  const [part, of] = (args.find((a) => a.includes('/')) ?? '0/1').split('/').map(Number); let nth = 0
+  const row = (name: string, make: () => ReturnType<typeof play>[]) => {
+    if (nth++ % of !== part) return
+    const list = make()
+    const n = list.length, avg = (f: (r: State) => number) => list.reduce((a, r) => a + f(r.s), 0) / n, causes: Record<string, number> = {}
+    for (const { s } of list) for (const c of s.crew) if (c.died) causes[c.died.cause] = (causes[c.died.cause] ?? 0) + 1
+    out.push(`| ${name} | ${n} | ${Math.round(100 * list.filter((r) => !r.s.over).length / n)}% | ${avg((s) => s.stats.lost).toFixed(1)} | ${avg((s) => s.stats.rescued).toFixed(1)} | ${avg((s) => s.goal).toFixed(1)} | ${Math.round(100 * list.filter((r) => r.s.won).length / n)}% | ${avg((s) => (s.won ?? s.t) / 8760).toFixed(1)} | ${(list.reduce((a, r) => a + r.p.calledHelp, 0) / n).toFixed(1)} | ${Object.entries(causes).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || '-'} |`)
+    const e = list.find((r) => r.err); if (e) out.push('ERROR ' + e.err)
+  }
+  if (part === 0) out.push('| Player | Runs | Ship alive | Deaths | Rescued | Goals of 16 | Reached a new world | Years | Help calls | Causes of death |', '|---|---|---|---|---|---|---|---|---|---|')
+  const seeds = Array.from({ length: runs }, (_, i) => i + 1)
+  for (const lv of ['calm', 'normal', 'hard'] as Level[]) for (const st of ['careful', 'greedy', 'careless', 'idle'] as Style[]) row(`${st}, ${lv}`, () => seeds.map((i) => play(st, 'classic', 'near', i, lv, years)))
+  for (const r of Object.keys(ROUTES)) if (r !== 'classic') row(`careful, route ${r}`, () => seeds.map((i) => play('careful', r, 'near', i, 'normal', years)))
+  for (const l of ['spread', 'random'] as const) row(`careful, layout ${l}`, () => seeds.map((i) => play('careful', 'classic', l, i, 'normal', years)))
+  console.log(out.join('\n'))
+}

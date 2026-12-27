@@ -1,0 +1,141 @@
+import { BODIES } from '../engine/bodies'
+import { alive, daysLeft, net, worst } from '../engine/core'
+import { EVENT } from '../engine/events'
+import { EDGE, needleHelium, plan, starDistance } from '../engine/flight'
+import { answer, batteryCapOf as batteryCap, build, callHelp, callHome, capacity, count, depart, evening, H, jump, launchProbe, light, MINE_CERT, placeError, demandAt, ready, scrap, supplyAt, setMining, setPolicy, setShelter, sitesOf, SPEC, W } from '../engine/game'
+import { NEEDLE_KWH } from '../engine/modules'
+import { needleEdge, len } from '../engine/orbits'
+import type { Kind, Mode, State } from '../engine/types'
+import { rand } from '../engine/rng'
+
+export type Style = 'careful' | 'greedy' | 'careless' | 'idle'
+export interface Player { style: Style; layout: 'near' | 'spread' | 'random'; route: string[]; mode: Mode; rng: number; leg: number; arrived: number; calledHelp: number }
+export const ROUTES: Record<string, string[]> = {
+  classic: ['moon', 'mars', 'psyche', 'ceres', 'callisto', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x'],
+  belt: ['moon', 'vesta', 'ceres', 'ganymede', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x'],
+  sunward: ['moon', 'mercury', 'mars', 'psyche', 'callisto', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x'],
+  rush: ['moon', 'callisto', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x'],
+  ice: ['moon', 'mars', 'ceres', 'europa', 'callisto', 'enceladus', 'saturn', 'uranus', 'edge', 'barnard', 'barnard/e', 'barnard/x'],
+}
+export const newPlayer = (style: Style, route: string, layout: Player['layout'], seed: number): Player => ({ style, layout, route: ROUTES[route], mode: 'normal', rng: seed * 7919 + 13, leg: 0, arrived: 0, calledHelp: 0 })
+
+const LIKE: Record<string, string[]> = {
+  adrift: ['ship', 'probe', 'line'], signal: ['go', 'leave'], signalLife: ['go'], capsule: ['careful', 'open'], feud: ['talk', 'apart'], birthday: ['party', 'gift'], blight: ['treat', 'cut'], dust: ['slow', 'around'], wreck: ['salvage'],
+  news: ['friend', 'now'], window: ['look'], badwater: ['boil', 'flush'], idea: ['yes', 'small'], overwork: ['rest'], station: ['water', 'food'], letters: ['read'], farewell: ['together'], dream: ['free'], plume: ['fly'], gecko: ['keep'],
+}
+const BAD: Record<string, string[]> = { adrift: ['line'], blight: ['leave'], dust: ['through'], badwater: ['drink'], overwork: ['push'], feud: ['leave'], signal: ['leave'], birthday: ['later'], news: ['hide'] }
+
+function cell(s: State, p: Player, k: Kind): [number, number] | null {
+  let b: [number, number] | null = null, v = -1e9
+  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {
+    if (placeError(s, k, x, y)) continue
+    const q = s.mods.find((m) => m.k === 'quarters')!, d = Math.abs(x - q.x) + Math.abs(y - q.y)
+    let c = p.layout === 'near' ? -d : p.layout === 'spread' ? d : rand(p) * 10
+    // A panel at the outer rows leaves the inner cells to rooms.
+    if (SPEC[k].outer) c += (y === 0 || y === H - 1 ? 4 : 0)
+    else if (p.layout !== 'random') { let n = 0; for (const m of s.mods) if (SPEC[m.k].wall && m.x === x) n++; c -= n * 0.5 }
+    if (SPEC[k].noisy && s.mods.some((m) => m.k === 'quarters' && Math.abs(m.x - x) + Math.abs(m.y - y) === 1)) c -= p.layout === 'random' ? 0 : 5
+    if (c > v) { v = c; b = [x, y] }
+  }
+  return b
+}
+function wants(s: State, p: Player): Kind[] {
+  const n = alive(s).length, w: Kind[] = [], c = (k: Kind) => s.mods.filter((m) => m.k === k).length
+  if (!c('probes')) w.push('probes')
+  if (p.style === 'greedy') { if (!c('lab')) w.push('lab'); if (c('storage') < 4) w.push('storage'); if (!c('reactor') && s.knowledge >= 40) w.push('reactor'); if (!c('refinery') && s.knowledge >= 15) w.push('refinery'); if (!c('needle') && s.knowledge >= 200) w.push('needle'); if (c('solar') < 5) w.push('solar'); return w }
+  if (c('solar') < 5) w.push('solar')
+  if (!c('medbay')) w.push('medbay')
+  if (c('greenhouse') < Math.ceil(n / 2.6)) w.push('greenhouse')
+  if (!c('lab')) w.push('lab')
+  if (s.knowledge >= 15 && !c('refinery')) w.push('refinery')
+  if (s.knowledge >= 40 && !c('reactor')) w.push('reactor')
+  if (n > 5 * c('quarters')) w.push('quarters')
+  if (n > 7 * c('air')) w.push('air')
+  if (n > 7 * c('water')) w.push('water')
+  const far = s.flight ? null : p.route[p.leg] in BODIES ? plan(s, p.route[p.leg], "normal") : null
+  if (far && s.knowledge < 40 && c('solar') < 10 && light(s) > 0.3 && supplyAt(s, far.light) < demandAt(s, far.light)) w.push('solar')
+  if (c('battery') < 2) w.push('battery')
+  if (c('storage') < 4) w.push('storage')
+  if (c('needle') && supplyAt(s, 0) < demandAt(s, 0) * 1.15) w.unshift('reactor')
+  if (!c('needle') && s.knowledge >= 200) w.push('needle')
+  return w
+}
+/** One decision round. The simulator calls it once a day and at every pause. */
+export function act(s: State, p: Player) {
+  const good = p.style === 'careful'
+  let guard = 0
+  while (s.event && guard++ < 6) {
+    const e = EVENT[s.event.id], order = (good || p.style === 'greedy' ? LIKE : BAD)[e.id] ?? []
+    const can = e.choices.filter((c) => c.can?.(s, s.event!) ?? true).map((c) => c.k)
+    answer(s, order.find((k) => can.includes(k)) ?? (good ? can[0] : can[Math.floor(rand(p) * can.length)]))
+  }
+  s.pause = null
+  if (p.style === 'idle' || s.over) return
+  if (s.storm && s.storm.warn <= 2 && good && !s.shelter) setShelter(s, true)
+  if (good) {
+    setPolicy(s, { autoCall: true, autoEvening: true, partsGoal: s.knowledge > 150 && !count(s, 'needle') && (s.res.metals > 90 || s.res.parts < 30) ? 60 : 36, rations: daysLeft(s, 'food') < 60, saving: s.power.short && s.battery < 60 && s.power.supply < s.power.demand * 0.7 })
+    if (daysLeft(s, 'water') < 40 || daysLeft(s, 'food') < 45 || daysLeft(s, 'oxygen') < 20 || (s.res.parts < 2 && s.res.metals < 2)) if (!callHelp(s)) p.calledHelp++
+  } else if (s.res.water < 80 || s.res.food < 60 || s.res.oxygen < 20) if (!callHelp(s)) p.calledHelp++
+  if (p.style === 'greedy' && s.t % 480 === 0) { callHome(s); evening(s) }
+  const list = wants(s, p), saveUp = list[0] === 'needle'
+  const k = list[0]
+  // Panels bring almost nothing far away: do not build them there.
+  if (k && s.mods.filter((m) => m.build).length < 2) {
+    const kk = k === 'solar' && light(s) < 0.15 ? list[1] : k
+    if (kk) { const c = cell(s, p, kk); if (c) build(s, kk, c[0], c[1]); else { const old = s.mods.find((m) => m.k === 'solar'); if (old && s.knowledge >= 200 && light(s) < 0.1) scrap(s, old.id) } }
+  }
+  if (s.flight) return
+  const next = p.route[p.leg]
+  if (good && s.at && s.at !== 'earth' && detour(s)) return
+  if (!next) return
+  if (s.at) {
+    const site = sitesOf(s, s.at)
+    if (site.length && site.some((x) => x.cert < MINE_CERT) && !s.probes.length) launchProbe(s, s.at)
+    const cap = capacity(s), need = (kind: string) => { const r = kind as 'ice'; return s.res[r] < cap[r] - 1 ? (1 - s.res[r] / cap[r]) * (kind === 'ice' && s.res.water < cap.water * 0.5 ? 2 : kind === 'helium' || (saveUp && kind === 'metals') ? 1.6 : 1) : 0 }
+    let b = -1, v = 0.05
+    site.forEach((x, i) => { if (x.cert >= MINE_CERT && x.left > 0 && need(x.k) > v) { v = need(x.k); b = i } })
+    setMining(s, b >= 0 ? b : null)
+  }
+  const stay = (s.t - p.arrived) / 24, sick = alive(s).some((q) => worst(q) > 40), broken = s.mods.some((m) => m.fault || m.build)
+  const minStay = s.at === 'earth' ? 2 : !s.at ? 0 : good ? 45 : p.style === 'greedy' ? 20 : 8
+  let ok = stay >= minStay && !(good && (sick || broken))
+  if (good && s.at !== 'earth' && s.mining !== null && stay < 200) ok = false
+  if (good && s.at && list.length && stay < 260 && s.at !== 'earth' && (list[0] !== 'needle' || stay < 400) && s.mining !== null) ok = false
+  if (next === 'edge' && len(s.pos) >= needleEdge(s.sys)) { p.leg++; return }
+  if (p.leg > 0 && next in SYS && ok) {
+    const n = s.mods.find((m) => m.k === 'needle')
+    if (n && !n.build && n.charge >= NEEDLE_KWH * 0.99 && s.res.helium >= needleHelium(starDistance(s.sys, next))) { if (!jump(s, next)) p.leg++ }
+    return
+  }
+  if (next === 'edge' && ok) {
+    // Without the Needle and its helium the edge is only cold and dark: gather more first.
+    if (!s.mods.some((m) => m.k === 'needle' && !m.build) || s.res.helium < needleHelium(starDistance('sol', p.route[p.leg + 1])) || supplyAt(s, 0) < demandAt(s, 0) * 1.12 || waterDays(s) < 400) { if (stay > 60) shuttle(s, p); return }
+  }
+  if (!ok) return
+  const go = (d: string) => { const mode: Mode = good ? (plan(s, d, 'normal')?.fuel ?? 99) <= s.res.fuel ? 'normal' : 'eco' : p.style === 'greedy' ? 'fast' : 'normal'; let e = depart(s, d, mode); if (e === 'noFuel') e = depart(s, d, 'eco'); if (e === 'noFuel' && stay > 200) { if (!callHelp(s)) p.calledHelp++; if (stay > 500) e = depart(s, d, 'drift') } return !e }
+  if (good && next !== 'edge' && next !== 'moon') { const f = plan(s, next, 'normal'); if (f && stay < 400 && (foodDays(s) < f.hours / 24 + 50 || waterDays(s) < f.hours / 24 + 90)) return }
+  if (good && next !== 'edge' && next !== 'moon') { const f = plan(s, next, 'normal'); if (f && supplyAt(s, f.light) < demandAt(s, f.light) * 0.95 && stay < 500) return }
+  if (go(next === 'edge' ? EDGE : next)) p.leg++
+}
+const waterDays = (s: State) => (s.res.water + s.res.ice * 95) / (alive(s).length * 1.35 + count(s, 'greenhouse') * 1.6)
+const foodDays = (s: State) => { const n = -(net(s, 'food')); return n > 0.2 ? s.res.food / n : 999 }
+/** Water, parts or food run low and this place has nothing: go to the nearest place that has it. */
+const best = (s: State, id: string) => { const f = plan(s, id, 'normal'); return f && f.fuel <= s.res.fuel * 0.9 ? f : plan(s, id, 'eco') }
+function detour(s: State): boolean {
+  const here = sitesOf(s, s.at!), ice = waterDays(s) < 170, metal = s.res.metals + s.res.parts < 22
+  for (const [bad, k] of [[ice, 'ice'], [metal, 'metals']] as const) {
+    if (!bad || here.some((x) => x.k === k && x.left > 5)) continue
+    const d = Object.values(BODIES).filter((b) => b.sys === s.sys && b.id !== s.at && b.rad < 1 && sitesOf(s, b.id).some((x) => x.k === k && x.left > 25)).map((b) => ({ id: b.id, f: best(s, b.id) })).filter((x) => x.f && x.f.fuel <= s.res.fuel && (k === 'ice' || x.f.hours / 24 < waterDays(s) - 60)).sort((a, b) => a.f!.hours - b.f!.hours)[0]
+    if (d && !depart(s, d.id, d.f!.mode)) return true
+  }
+  return false
+}
+const SYS: Record<string, 1> = { proxima: 1, barnard: 1 }
+/** Goes between the metal and helium places until the Needle is ready. */
+function shuttle(s: State, p: Player) {
+  if (supplyAt(s, 0) < demandAt(s, 0) * 1.12 && s.res.metals > 40) return
+  const needHe = s.res.helium < needleHelium(5.96), want = needHe ? ['saturn', 'uranus'] : ['psyche', 'vesta', 'callisto', 'iapetus', 'rhea']
+  const d = want.filter((id) => id !== s.at && sitesOf(s, id).some((x) => x.k === (needHe ? 'helium' : 'metals') && x.left > 5)).map((id) => ({ id, f: plan(s, id, 'eco') })).filter((x) => x.f && x.f.fuel < s.res.fuel).sort((a, b) => a.f!.hours - b.f!.hours)[0]
+  if (d && !depart(s, d.id, 'eco')) void p
+}
+export const describe = (s: State) => `${s.at ? BODIES[s.at].id : s.flight?.dest ?? 'space'} crew ${alive(s).length} know ${s.knowledge.toFixed(0)} mods ${s.mods.length} ` + Object.entries(s.res).map(([k, v]) => k + ' ' + v.toFixed(0)).join(' ') + ` bat ${s.battery.toFixed(0)}/${batteryCap(s).toFixed(0)} sup ${s.power.supply.toFixed(0)} dem ${s.power.demand.toFixed(0)} he ${count(s, 'needle')} mood ${(alive(s).reduce((n, p) => n + p.mood, 0) / alive(s).length).toFixed(0)} hp ${(alive(s).reduce((n, p) => n + p.health, 0) / alive(s).length).toFixed(0)} cond ${(s.mods.reduce((n, m) => n + m.cond, 0) / s.mods.length).toFixed(0)} faults ${s.mods.filter((m) => m.fault).length} air ${ready(s, 'air').length}`
