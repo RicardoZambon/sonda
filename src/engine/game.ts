@@ -109,12 +109,12 @@ function resourceStep(s: State) {
   const used = -change(s, 'water', 'crew', -use)
   s.dry = clamp(s.dry + (used < use * 0.7 ? 1 : -2), 0, 200)
   for (const m of ready(s, 'water')) back += 8 * 0.42 * eff(m)
-  change(s, 'water', 'water', Math.min(used, back) * (hasTech(s, 'water2') ? 0.94 : 0.9))
+  change(s, 'water', 'water', Math.min(used, back) * (hasTech(s, 'loop') ? 0.98 : hasTech(s, 'water2') ? 0.94 : 0.9))
   for (const m of s.mods) if (m.k === 'greenhouse' && !m.build) {
     if (!works(m)) { m.tend = Math.max(0, m.tend - 0.7); continue }
     m.tend = Math.max(0, m.tend - 1.3)
     if (s.res.water <= 0) continue
-    const wet = (linked(s, m, 'wet') ? 1.1 : 1) * (talent(s, 'harvest') ? 1.15 : 1) * (hasTech(s, 'grow2') ? 1.15 : 1) * (knows(s, 'plain') ? 1.15 : 1), g = m.tend / 100 * eff(m)
+    const wet = (linked(s, m, 'wet') ? 1.1 : 1) * (talent(s, 'harvest') ? 1.15 : 1) * (knows(s, 'plain') ? 1.15 : 1), g = m.tend / 100 * eff(m)
     change(s, 'food', 'greenhouse', 0.22 * g * wet); change(s, 'oxygen', 'greenhouse', 0.03 * g); change(s, 'water', 'greenhouse', s.res.food >= capacity(s).food * 0.98 ? -0.01 : -0.04) // With a full store the gardener keeps the plants small.
     s.co2 = clamp(s.co2 - 0.2 * g)
   }

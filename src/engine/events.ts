@@ -23,7 +23,7 @@ export function join(s: State, sev: number): Person | null {
   if (i === undefined) return null
   const p = makePerson(s, i, (s.mods.find((m) => m.k === 'airlock' && !m.build) ?? s.mods[0]).id)
   p.rescued = true; p.mood = 55; p.boost = 12; p.fatigue = 70; if (sev) hurt(s, p, 'injury', sev)
-  s.crew.push(p); s.stats.rescued++
+  s.crew.push(p); s.stats.rescued++; s.flags.joined = s.t
   log(s, 'joined', { ...who(p), job: '@skill.' + p.job }, 1)
   return p
 }
@@ -39,7 +39,7 @@ export const EVENTS: EventSpec[] = [
     { k: 'probe', can: (s) => ready(s, 'probes').length > 0 && s.res.parts >= 4, run: (s, e) => { change(s, 'parts', 'event', -4); P0(s, e).boost += 5; all(s, 3); s.knowledge += 2; return 'ok' } },
     { k: 'wait', run: (s, e) => { hurt(s, P0(s, e), 'injury', 55); all(s, -6); return 'bad' } },
   ] },
-  { id: 'signal', w: 3, gap: 420, when: (s) => s.flight?.kind === 'cruise' && s.flight.total > 700 && alive(s).length < 11 && s.crew.length < POOL_SIZE ? { who: [], n: Math.floor(rand(s) * 100) } : null, choices: [
+  { id: 'signal', w: 3, gap: 420, when: (s) => s.flight?.kind === 'cruise' && s.flight.total > 700 && alive(s).length < 11 && s.t - (s.flags.joined ?? -1e6) > 120 * 24 && s.crew.length < POOL_SIZE ? { who: [], n: Math.floor(rand(s) * 100) } : null, choices: [
     { k: 'go', can: (s) => s.res.fuel >= 5, run: (s, e) => { change(s, 'fuel', 'event', -5); delay(s, 72); return found(s, e) } },
     { k: 'probe', can: (s) => ready(s, 'probes').length > 0 && s.res.parts >= 4, run: (s, e) => { change(s, 'parts', 'event', -4); s.event = { id: e.n! < 74 ? 'signalLife' : 'signalNone', t: s.t, who: [], n: e.n }; return } },
     { k: 'leave', run: (s) => { all(s, -7); return 'ok' } },
@@ -230,7 +230,8 @@ export const EVENTS: EventSpec[] = [
 const pair = (s: State, e: GameEvent) => e.who.slice(0, 2).map((i) => s.crew.find((p) => p.id === i)!) as [Person, Person]
 /** People get lost only where people travel: in the Solar System, on longer flights. */
 const far = (s: State) => s.sys === 'sol' && s.flight?.kind === 'cruise' && s.flight.total > 700 && s.flight.total - s.flight.prog > 200
-const room = (s: State, n: number) => alive(s).length + n <= 11 && s.crew.length + n <= POOL_SIZE
+/** After a rescue the next one waits: people need time to find a place on board. */
+const room = (s: State, n: number) => s.t - (s.flags.joined ?? -1e6) > 220 * 24 && alive(s).length + n <= 11 && s.crew.length + n <= POOL_SIZE
 /** Brightness of the Sun in the sky, from its absolute magnitude of 4.83. */
 export const sunMag = (sys: string) => 4.83 + 5 * Math.log10(Math.max(0.1, starDistance('sol', sys)) / 32.616)
 export const EVENT: Record<string, EventSpec> = Object.fromEntries(EVENTS.map((e) => [e.id, e]))

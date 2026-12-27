@@ -13,10 +13,11 @@ export type Style = 'careful' | 'greedy' | 'careless' | 'idle'
 export interface Player { style: Style; layout: 'near' | 'spread' | 'random'; route: string[]; mode: Mode; rng: number; leg: number; arrived: number; calledHelp: number }
 export const ROUTES: Record<string, string[]> = {
   classic: ['moon', 'mars', 'psyche', 'ceres', 'callisto', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
-  belt: ['moon', 'vesta', 'ceres', 'ganymede', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
-  sunward: ['moon', 'mercury', 'mars', 'psyche', 'callisto', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
+  belt: ['moon', 'vesta', 'psyche', 'ceres', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
+  sunward: ['moon', 'mercury', 'mars', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
+  jupiter: ['moon', 'mars', 'callisto', 'ganymede', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
+  outer: ['moon', 'mars', 'callisto', 'titania', 'uranus', 'edge', 'barnard', 'barnard/e', 'barnard/x', 'edge', 'proxima', 'proxima/b'],
   rush: ['moon', 'callisto', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
-  ice: ['moon', 'mars', 'ceres', 'europa', 'callisto', 'enceladus', 'saturn', 'uranus', 'edge', 'barnard', 'barnard/e', 'barnard/x'],
 }
 export const newPlayer = (style: Style, route: string, layout: Player['layout'], seed: number): Player => ({ style, layout, route: ROUTES[route], mode: 'normal', rng: seed * 7919 + 13, leg: 0, arrived: 0, calledHelp: 0 })
 
@@ -56,8 +57,9 @@ function wants(s: State, p: Player): Kind[] {
   if (n > 7 * c('water')) w.push('water')
   const far = s.flight ? null : p.route[p.leg] in BODIES ? plan(s, p.route[p.leg], "normal") : null
   if (far && s.knowledge < 40 && c('solar') < 10 && light(s) > 0.3 && supplyAt(s, far.light) < demandAt(s, far.light)) w.push('solar')
+  if (far && s.knowledge >= 40 && c('reactor') < 3 && supplyAt(s, far.light) < demandAt(s, far.light) * 1.1) w.push('reactor')
   if (c('battery') < 2) w.push('battery')
-  if (c('storage') < 4) w.push('storage')
+  if (c('storage') < (n > 9 ? 6 : n > 7 ? 5 : 4)) w.push('storage')
   if (c('needle') && supplyAt(s, 0) < demandAt(s, 0) * 1.15) w.unshift('reactor')
   if (!c('needle') && s.knowledge >= 200) w.push('needle')
   return w
@@ -75,7 +77,7 @@ export function act(s: State, p: Player) {
   if (p.style === 'idle' || s.over) return
   if (s.storm && s.storm.warn <= 2 && good && !s.shelter) setShelter(s, true)
   if (good) {
-    setPolicy(s, { autoCall: true, autoEvening: true, partsGoal: s.knowledge > 150 && !count(s, 'needle') && (s.res.metals > 90 || s.res.parts < 30) ? 60 : 36, rations: daysLeft(s, 'food') < 60, saving: s.power.short && s.battery < 60 && s.power.supply < s.power.demand * 0.7 })
+    setPolicy(s, { fuelGoal: s.res.ice > 70 || (s.at && sitesOf(s, s.at).some((x) => x.k === 'ice' && x.left > 40)) ? Math.min(200, capacity(s).fuel) : 60, autoCall: true, autoEvening: true, partsGoal: s.knowledge > 150 && !count(s, 'needle') && (s.res.metals > 90 || s.res.parts < 30) ? 60 : 36, rations: daysLeft(s, 'food') < 60, saving: s.power.short && s.battery < 60 && s.power.supply < s.power.demand * 0.7 })
     if (daysLeft(s, 'water') < 40 || daysLeft(s, 'food') < 45 || daysLeft(s, 'oxygen') < 20 || (s.res.parts < 2 && s.res.metals < 2)) if (!callHelp(s)) p.calledHelp++
   } else if (s.res.water < 80 || s.res.food < 60 || s.res.oxygen < 20) if (!callHelp(s)) p.calledHelp++
   if (p.style === 'greedy' && s.t % 480 === 0) { callHome(s); evening(s) }
@@ -88,8 +90,10 @@ export function act(s: State, p: Player) {
     if (kk) { const c = cell(s, p, kk); if (c) build(s, kk, c[0], c[1]); else { const old = s.mods.find((m) => m.k === 'solar'); if (old && s.knowledge >= 200 && light(s) < 0.1) scrap(s, old.id) } }
   }
   if (s.flight) return
+  // A detour may already have brought the ship to the next place.
+  if (s.at && p.route[p.leg] === s.at) p.leg++
   const next = p.route[p.leg]
-  if (good && s.at !== 'earth' && detour(s, (s.t - p.arrived) / 24)) return
+  if (good && s.at !== 'earth' && !(next in SYS && len(s.pos) >= needleEdge(s.sys)) && detour(s, (s.t - p.arrived) / 24)) return
   if (!next) return
   if (s.at) {
     const site = sitesOf(s, s.at)
@@ -117,7 +121,7 @@ export function act(s: State, p: Player) {
   }
   if (next === 'edge' && ok) {
     // Without the Needle and its helium the edge is only cold and dark: gather more first.
-    if (!s.mods.some((m) => m.k === 'needle' && !m.build) || s.res.helium < needleHelium(starDistance(s.sys, p.route[p.leg + 1])) || supplyAt(s, 0) < demandAt(s, 0) * 1.12 || (waterDays(s) < 850 && s.res.ice < capacity(s).ice - 6) || foodDays(s) < 400) { if (stay > 60) shuttle(s); return }
+    if (!s.mods.some((m) => m.k === 'needle' && !m.build) || s.res.helium < needleHelium(starDistance(s.sys, p.route[p.leg + 1])) || supplyAt(s, 0) < demandAt(s, 0) * 1.12 || (waterDays(s) < plan(s, EDGE, 'normal')!.hours / 24 + 330 && (s.res.ice < capacity(s).ice - 6 || waterDays(s) < plan(s, EDGE, 'normal')!.hours / 24 + 150)) || foodDays(s) < 400) { if (stay > 60) shuttle(s); return }
   }
   if (hot && next !== 'edge') ok = true
   if (!ok) return

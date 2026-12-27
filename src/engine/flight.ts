@@ -26,7 +26,7 @@ export function share(h: number, total: number, ta: number): number {
 }
 export const massFactor = (s: State) => 0.6 + 0.028 * s.mods.length
 export const EDGE = 'edge'
-export interface Plan { dest: string; mode: Mode; hours: number; ta: number; fuel: number; au: number; minSun: number; maxSun: number; light: number; peak: number; from: From; edge?: Vec }
+export interface Plan { dest: string; mode: Mode; hours: number; ta: number; fuel: number; au: number; minSun: number; maxSun: number; light: number; peak: number; from: From; edge?: Vec; push: boolean }
 /** Where a flight begins: a body, or a free place that goes round the star. */
 type Start = { id: string | null; pos: Vec; t: number }
 /** `turn` is the angle flown round the star, `to` the arrival, `spin` how fast the two orbits turn against each other. */
@@ -70,9 +70,12 @@ export function wayPoint(sys: string, from: From, dest: string, edge: Vec | unde
   const at = angle(a) + turn * w, up = Math.asin(a[2] / la) * (1 - part) + Math.asin(b[2] / lb) * part
   return [r * Math.cos(up) * Math.cos(at), r * Math.cos(up) * Math.sin(at), r * Math.sin(up)]
 }
+/** Jupiter throws a ship outward, as it did with real probes. The size of the gain is chosen for the game. */
+export const PUSH = { v: 1.35, f: 0.7 }
+const pushed = (s: State, start: Start, dest: string) => !!start.id && (start.id === 'jupiter' || BODIES[start.id].parent === 'jupiter') && (dest === EDGE || len(posAU(dest, jd(s))) > 6.5)
 export function plan(s: State, dest: string, mode: Mode): Plan | null {
   if (dest === s.at && !s.flight) return null
-  const m = MODES[mode], start: From = { id: s.flight ? null : s.at, pos: s.pos, t: s.t, to: s.t, turn: 0, spin: 0 }
+  const start: From = { id: s.flight ? null : s.at, pos: s.pos, t: s.t, to: s.t, turn: 0, spin: 0 }, push = pushed(s, start, dest), base = MODES[mode], m = push ? { a: base.a, v: base.v * PUSH.v, f: base.f / PUSH.v * PUSH.f } : base
   let edge: Vec | undefined
   if (dest === EDGE) {
     const e = needleEdge(s.sys) * 1.01, d = len(s.pos) || 1
@@ -83,7 +86,7 @@ export function plan(s: State, dest: string, mode: Mode): Plan | null {
   let minSun = Infinity, maxSun = 0
   for (let k = 0; k <= 16; k++) { const h = r.hours * k / 16, d = len(wayPoint(s.sys, from, dest, edge, share(h, r.hours, r.ta), s.t + h)); minSun = Math.min(minSun, d); maxSun = Math.max(maxSun, d) }
   const end = len(wayPoint(s.sys, from, dest, edge, 1, s.t + r.hours))
-  return { dest, mode, from, edge, hours: r.hours, ta: r.ta, peak: r.peak, au: r.au, fuel: mode === 'drift' ? 0 : Math.max(0.5, Math.ceil(r.peak * m.f * massFactor(s) * (talent(s, 'gentle') ? 0.88 : 1) * 10) / 10), minSun, maxSun, light: STAR[s.sys].lum / end ** 2 }
+  return { push, dest, mode, from, edge, hours: r.hours, ta: r.ta, peak: r.peak, au: r.au, fuel: mode === 'drift' ? 0 : Math.max(0.5, Math.ceil(r.peak * m.f * massFactor(s) * (talent(s, 'gentle') ? 0.88 : 1) * 10) / 10), minSun, maxSun, light: STAR[s.sys].lum / end ** 2 }
 }
 export const shipPos = (f: Flight, t: number): Vec => f.kind === 'needle' ? f.from.pos : wayPoint(f.sys, f.from, f.dest, f.edge, share(f.prog, f.total, f.ta), t)
 export const starDistance = (a: string, b: string) => len(sub(STAR[a].p as Vec, STAR[b].p as Vec))

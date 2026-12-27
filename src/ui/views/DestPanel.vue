@@ -5,6 +5,7 @@ import { alive, daysLeft } from '../../engine/core'
 import { EDGE, needleHours, plan, starDistance } from '../../engine/flight'
 import { ambient, demandAt, depart, jump, jumpError, launchProbe, MINE_CERT, PROBE, probeTime, setMining, siteRange, sitesOf, supplyAt } from '../../engine/game'
 import { askHarbour, HARBOUR, harbourError, LIGHT, lightError, startLight } from '../../engine/game'
+import { closeStar } from '../../engine/crew'
 import { chain, jumpCost, knows, lessonOf, PAGE_HOURS } from '../../engine/skies'
 import { len, needleEdge, posAU, sub } from '../../engine/orbits'
 import { NEEDLE_KWH, ready } from '../../engine/modules'
@@ -101,6 +102,7 @@ const lightText = (l: number) => short(l * 100) + '%'
           <li :class="forecast.bad.length ? 'bad' : 'good'"><Icon :n="forecast.bad.length ? 'alert' : 'check'" />{{ forecast.bad.length ? t('supBad', { list: names(forecast.bad) }) : t('supOk') }}</li>
           <li v-if="forecast.dry !== null" class="bad"><Icon n="water" />{{ t('dryThere', { n: forecast.dry }) }}</li>
           <li :class="forecast.a < forecast.b ? 'bad' : 'good'"><Icon n="energy" />{{ t('powerThere', { a: Math.round(forecast.a), b: Math.round(forecast.b) }) }}. {{ t('lightThere') }}: {{ lightText(chosen.light) }}. <template v-if="forecast.a < forecast.b">{{ t('powerThereBad') }}</template></li>
+          <li v-if="chosen.push" class="good"><Icon n="drive" />{{ t('pushOn') }}</li>
           <li v-if="STAR[game().sys].lum / chosen.minSun ** 2 > 4 && chosen.minSun < len(game().pos) * 0.8" class="bad"><Icon n="sun" />{{ t('nearSun', { n: num(chosen.minSun, 2) }) }}</li>
         </ul>
         <button class="main" :disabled="chosen.fuel > game().res.fuel" @click="go">{{ t(game().flight ? 'redirect' : 'depart') }}</button>
@@ -135,7 +137,7 @@ const lightText = (l: number) => short(l * 100) + '%'
       <h2>{{ STAR[game().sys].name }}</h2><button class="flip" @click="ui.stars = true; ui.star = game().sys">{{ t('hereIs') }}</button>
       <h3>{{ t('pageHere') }} <Mark k="invented" /></h3>
       <p v-if="here.page" class="here"><Icon n="check" />{{ t('pageDone', { gain: '@gain.' + here.k }) }}</p>
-      <template v-else><p>{{ t('progress', { n: here.part }) }}. {{ t('pageHow') }}</p></template>
+      <template v-else><p>{{ t('progress', { n: here.part }) }}. {{ t('pageHow') }}<template v-if="closeStar(game())"> {{ t('closeOn') }}</template></p></template>
       <h3>{{ t('light') }} <Mark k="invented" /></h3>
       <p v-if="game().lamp" class="here"><Icon n="build" />{{ t('lightWork', { n: Math.floor(game().lamp!.done / game().lamp!.need * 100) }) }}</p>
       <p v-else-if="here.lit" class="here"><Icon n="sun" />{{ here.chain === null ? t('lightLone') : t('lightOn', { n: num(here.chain, 1) }) }}</p>
@@ -147,7 +149,8 @@ const lightText = (l: number) => short(l * 100) + '%'
     <h2>{{ t('places') }}</h2>
     <ul class="picks">
       <template v-for="(p, i) in places" :key="p.b.id">
-        <li v-if="p.b.id !== game().at || true" :class="{ gap: i > 0 && places[i - 1].b.group !== p.b.group, moon: !!p.b.parent }"><button @click="ui.body = p.b.id"><i :style="{ background: p.b.color }" /><b>{{ bodyName(p.b.id) }}</b><span>{{ p.b.id === game().at ? t('thisPlace') : p.hours ? span(p.hours) : '' }}</span><small>{{ p.b.sites.map((x) => t('res.' + x.k).toLowerCase()).join(', ') || t('noSites') }}. {{ t('sunlight') }}: {{ lightText(p.light) }}</small></button></li>
+        <li v-if="game().sys === 'sol' && (!i || places[i - 1].b.group !== p.b.group)" class="way"><b>{{ t('region.' + p.b.group) }}</b><small>{{ t('way.' + p.b.group) }}</small></li>
+        <li :class="{ moon: !!p.b.parent }"><button @click="ui.body = p.b.id"><i :style="{ background: p.b.color }" /><b>{{ bodyName(p.b.id) }}</b><span>{{ p.b.id === game().at ? t('thisPlace') : p.hours ? span(p.hours) : '' }}</span><small>{{ p.b.sites.map((x) => t('res.' + x.k).toLowerCase()).join(', ') || t('noSites') }}. {{ t('sunlight') }}: {{ lightText(p.light) }}</small></button></li>
       </template>
       <li v-if="len(game().pos) < needleEdge(game().sys)" class="gap"><button @click="ui.body = EDGE"><i style="background:#bdb0ff" /><b>{{ upper(t('edge')) }}</b><span>{{ span(plan(game(), EDGE, 'normal')?.hours ?? 0) }}</span><small>{{ num(needleEdge(game().sys), 1) }} {{ t('auUnit') }}</small></button></li>
     </ul>

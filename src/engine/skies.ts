@@ -12,7 +12,7 @@ export const LESSONS = ['dead', 'flare', 'dust', 'rich', 'poor', 'bright', 'quie
 export type Lesson = typeof LESSONS[number]
 export const lessonOf = (sys: string): Lesson => LESSONS.find((k) => k !== 'plain' && SKY[sys]?.includes(k as SkyKind)) ?? 'plain'
 export const knows = (s: State, k: Lesson) => s.pages.some((p) => lessonOf(p) === k)
-export const PAGE_HOURS = 150
+export const PAGE_HOURS = 900
 /** One more hour of study of the star that shines outside. */
 export function survey(s: State, e: number) {
   if (s.sys === 'sol' || s.flight?.kind === 'needle' || s.pages.includes(s.sys)) return
@@ -24,7 +24,7 @@ export function survey(s: State, e: number) {
   s.event = { id: 'page', t: s.t, who: [], n: s.pages.length }; halt(s, 'event')
 }
 
-export const LIGHT = { metals: 40, parts: 20, hours: 110 }
+export const LIGHT = { metals: 40, parts: 20, hours: 160 }
 /** Light-years of the way from the Sun over lit stars, or null when the chain does not reach. */
 export function chain(s: State, sys = s.sys): number | null {
   if (sys === 'sol') return 0

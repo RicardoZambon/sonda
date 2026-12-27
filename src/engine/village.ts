@@ -26,8 +26,14 @@ export const linksOf = (s: State, m: Module) => LINKS.filter((l) => l.of === m.k
 const BY_KEY = Object.fromEntries(LINKS.map((l) => [l.k, l]))
 export const linked = (s: State, m: Module | undefined, k: string) => !!m && m.k === BY_KEY[k].of && near(s, m).some((q) => fits(BY_KEY[k], q))
 
-/** Who sleeps where. A wish for a room counts while the room has a free bed. */
+const beds0 = new WeakMap<State, { key: number; map: Map<number, Module> }>()
+/** Who sleeps where. A wish for a room counts while the room has a free bed. The answer is kept until the crew or the ship changes. */
 export function rooms(s: State, beds: number): Map<number, Module> {
+  let key = s.rev * 64 + s.mods.length; for (const p of s.crew) key = (key * 31 + (p.alive ? (p.room ?? -1) + 2 : 0)) % 2147483647
+  const old = beds0.get(s); if (old?.key === key) return old.map
+  const map = share(s, beds); beds0.set(s, { key, map }); return map
+}
+function share(s: State, beds: number): Map<number, Module> {
   const q = s.mods.filter((m) => m.k === 'quarters' && !m.build && m.fault?.k !== 'breach'), free = new Map(q.map((m) => [m.id, beds])), r = new Map<number, Module>()
   const list = s.crew.filter((p) => p.alive)
   for (const p of list) if (p.room !== undefined && (free.get(p.room) ?? 0) > 0) { r.set(p.id, q.find((m) => m.id === p.room)!); free.set(p.room, free.get(p.room)! - 1) }
@@ -45,7 +51,7 @@ export function preview(s: State, k: Kind, x: number, y: number): { k: string; g
   const n = s.mods.filter((m) => !m.build && Math.abs(m.x - x) + Math.abs(m.y - y) === 1), r: { k: string; good: boolean }[] = []
   for (const l of LINKS) {
     if (l.of === k && n.some((q) => fits(l, q))) r.push(l)
-    if ((l.by === k || (l.by === 'noisy' && SPEC[k].noisy)) && n.some((q) => q.k === l.of)) r.push(l)
+    if ((l.by === k || (l.by === 'noisy' && SPEC[k].noisy)) && n.some((q) => q.k === l.of && !linked(s, q, l.k))) r.push(l)
   }
   if (k === 'reactor' && n.some((q) => !SPEC[q.k].outer)) r.push({ k: 'hot', good: false })
   return r

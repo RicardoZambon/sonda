@@ -1,4 +1,5 @@
-import { landingCost } from './bodies'
+import { landingCost, STAR } from './bodies'
+import { len } from './orbits'
 import { lightWork, knows, survey } from './skies'
 import { crowdedTable, linked, loud, partnerOf, rooms, talent } from './village'
 import { alive, bond, chance, change, clamp, halt, hour, hurt, LEVEL, log, tie, who, worst } from './core'
@@ -145,6 +146,8 @@ function choose(s: State, p: Person, open: Open[], used: Map<Open, number>): Tas
   return go('rest', rest(), 'idle')
 }
 
+/** Near a star there is more to see, so a laboratory learns faster. */
+export const closeStar = (s: State) => STAR[s.sys].lum / Math.max(0.01, len(s.pos)) ** 2 > 1.7
 /** Work teaches. Beside a better colleague people learn faster. */
 function learn(s: State, p: Person, k: Skill) {
   const old = p.skills[k], mate = s.crew.some((q) => q !== p && q.alive && q.at === p.at && q.task.k === p.task.k && q.skills[k] > old + 1)
@@ -194,7 +197,7 @@ function work(s: State, p: Person, t: Task) {
       bond(s, p.id, q.id, 0.2); return
     }
     case 'pilot': s.nav = Math.min(100, s.nav + 13 * use('pilot')); return
-    case 'study': { const e = use('science') * (linked(s, m, 'shaken') ? 0.85 : 1) * (linked(s, m, 'lens') ? 1.15 : 1); s.knowledge += 0.014 * e; survey(s, e); return }
+    case 'study': { const e = use('science') * (closeStar(s) ? 1.5 : 1) * (linked(s, m, 'shaken') ? 0.85 : 1) * (linked(s, m, 'lens') ? 1.15 : 1); s.knowledge += 0.014 * e; survey(s, e); return }
     case 'light': lightWork(s, use('eva')); p.outside = true; accident(s, p, 0.7); return
     case 'mine': {
       const site = s.at && t.site !== undefined ? s.sites[s.at]?.[t.site] : undefined; if (!site || !s.at || site.left <= 0) return

@@ -130,3 +130,4 @@ fieldset { border: 0; display: grid; gap: 3px; } legend { color: var(--dim); mar
   .top { padding: 3px 8px 3px 12px; } .stocks, .stocks.many { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); } .stock { padding: 2px 6px 5px; } .stock small { display: none; } .tabs button { flex-direction: row; gap: 6px; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.picks .way { margin: 12px 0 4px; display: grid; gap: 2px; } .picks .way small { color: var(--dim); }
