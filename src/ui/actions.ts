@@ -1,0 +1,31 @@
+import type { Alert } from '../engine/alerts'
+import { callHelp, callHome, evening, helpTime, setPolicy, setShelter } from '../engine/game'
+import { t } from './i18n'
+import { game, toast, touch, ui, type Tab } from './store'
+import * as sound from './sound'
+
+const said = (e: string | null) => { if (e) toast(t('err.' + e)); else sound.play('tap'); touch() }
+export function shelter(on: boolean) { setShelter(game(), on); said(null) }
+export const call = () => said(callHome(game()))
+export const together = () => said(evening(game()))
+export const help = () => said(callHelp(game()))
+export const helpDays = () => Math.ceil(helpTime(game()) / 24)
+export function open(tab: Tab) { ui.tab = ui.tab === tab && !ui.mod && !ui.person ? 'now' : tab; ui.mod = ui.person = null; ui.place = null; ui.res = null }
+/** The button of an alert. */
+export function act(a: Alert) {
+  const s = game()
+  switch (a.act) {
+    case 'shelter': return shelter(true)
+    case 'unshelter': return shelter(false)
+    case 'help': return help()
+    case 'saving': setPolicy(s, { saving: true }); return said(null)
+    case 'nosaving': setPolicy(s, { saving: false }); return said(null)
+    case 'rations': setPolicy(s, { rations: true }); return said(null)
+    case 'call': return call()
+    case 'evening': return together()
+    case 'map': case 'build': ui.tab = 'now'; return open(a.act)
+    case 'duty': ui.tab = 'now'; return open('crew')
+  }
+}
+/** Shows the room or the person that an alert is about. */
+export function look(a: Alert) { ui.mod = ui.person = null; if (a.mod !== undefined) ui.mod = a.mod; else if (a.who !== undefined) ui.person = a.who; else if (a.k.includes('.')) { const r = a.k.split('.')[1]; if (['oxygen', 'water', 'food'].includes(r)) ui.res = r } else if (a.id === 'power') ui.res = 'energy' }

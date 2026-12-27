@@ -1,3 +1,4 @@
 node_modules
 data-raw
 *.log
+scripts/_e.mjs

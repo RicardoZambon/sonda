@@ -268,12 +268,14 @@ export function crewStep(s: State) {
     if (p.hunger > 30) goal -= (p.hunger - 30) * 1.4
     if (s.co2 > 60) { goal -= (s.co2 - 60) * 2.2; rate = 1.2 }
     if (s.res.oxygen <= 0) { goal = 0; rate = 2.2 }
+    // Bodies differ. The first death is a loss, not the end: fewer people need less.
     if (s.dry > 12) { goal = Math.min(goal, 0); rate = Math.max(rate, 1) }
-    p.health = clamp(p.health + clamp(goal - p.health, -rate, rate * 0.7))
+    const tough = 0.7 + ((p.id * 37) % 11) / 18
+    p.health = clamp(p.health + clamp(goal - p.health, -rate / tough, rate * 0.7))
     if (p.health < 20) {
       if (!p.critical) { log(s, 'critical', who(p), 3); halt(s, 'critical') }
       p.critical++
-      if (p.critical > 72 && p.health < 9) die(s, p)
+      if (p.critical > 72 * tough && p.health < 9) die(s, p)
     } else if (p.critical && p.health > 26) { p.critical = 0; log(s, 'stable', who(p), 1) }
   }
 }
