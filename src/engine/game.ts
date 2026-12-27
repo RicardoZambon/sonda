@@ -145,7 +145,7 @@ function kindOf(s: State, m: Module): FaultKind {
   return isOuter(m) || r < 0.85 ? 'fault' : 'leak'
 }
 function faultStep(s: State) {
-  const lv = LEVEL[s.level], l = light(s), heat = Math.max(1, 1 + (l - 2) * 0.16), slow = (talent(s, 'tuner') ? 0.85 : 1) * (knows(s, 'rich') ? 0.85 : 1), eyes = s.custom === 'watch' ? 0.7 : 1
+  const lv = LEVEL[s.level], l = light(s), heat = Math.max(1, 1 + (l - 1.7) * 0.36), slow = (talent(s, 'tuner') ? 0.85 : 1) * (knows(s, 'rich') ? 0.85 : 1), eyes = s.custom === 'watch' ? 0.7 : 1
   for (const m of s.mods) {
     if (m.build) continue
     if (m.fault) {
@@ -159,7 +159,7 @@ function faultStep(s: State) {
     }
     const busy = m.k !== 'drive' || s.flight?.kind === 'cruise'
     if (!busy) continue
-    m.cond = Math.max(2, m.cond - 0.0145 * (SPEC[m.k].wear ?? 1) * slow * lv.fail * (isOuter(m) ? heat : 1 + (heat - 1) * 0.3))
+    m.cond = Math.max(2, m.cond - 0.0145 * (SPEC[m.k].wear ?? 1) * slow * lv.fail * (isOuter(m) ? heat : 1 + (heat - 1) * 0.45))
     if (s.t > 400 && chance(s, 3.6e-5 * eyes * lv.fail * Math.exp((85 - m.cond) / 22))) breakMod(s, m, kindOf(s, m))
   }
   // The first fault comes on the first flight, so that the player learns it on a safe day.
@@ -176,7 +176,7 @@ function stormStep(s: State) {
   const lv = LEVEL[s.level], l = light(s)
   if (!s.storm && s.t >= s.nextStorm) {
     const sky = SKY[s.sys] ?? [], wild = sky.includes('flare')
-    s.nextStorm = s.t + Math.round(between(s, 70, 190) * 24 / lv.event * (wild ? 0.4 : sky.includes('quiet') ? 1.8 : 1))
+    s.nextStorm = s.t + Math.round(between(s, 70, 190) * 24 / lv.event * (wild ? 0.4 : sky.includes('quiet') ? 1.8 : 1) * (l > 1.7 ? 0.5 : 1))
     // Flares of a red dwarf carry much more than its faint light suggests.
     const power = between(s, 4, 11) * Math.max(wild ? 0.5 : 0, Math.min(6, l)) * (hasTech(s, 'shield2') ? 0.65 : 1) * (knows(s, 'flare') ? 0.75 : 1) * lv.harm
     if (power > 0.9) { s.storm = { warn: 12, left: Math.round(between(s, 14, 34)), power }; log(s, 'stormSoon', {}, 3); halt(s, 'storm'); if (s.policy.autoShelter) s.flags.autoShelter = 1 }

@@ -131,7 +131,7 @@ export function act(s: State, p: Player) {
   if (go(next === 'edge' ? EDGE : next)) p.leg++
 }
 const pickPlan = (s: State, d: string) => { const n = plan(s, d, 'normal'); return n && n.fuel <= s.res.fuel ? n : plan(s, d, 'eco') }
-const waterDays = (s: State) => (s.res.water + s.res.ice * 95) / (alive(s).length * 1.35 + count(s, 'greenhouse') * 1.6)
+const waterDays = (s: State) => (s.res.water + s.res.ice * 95) / (alive(s).length * (10.1 * (s.knowledge >= 400 ? 0.02 : s.knowledge >= 130 ? 0.06 : 0.1) + 0.45) + count(s, 'greenhouse') * (s.res.food > capacity(s).food * 0.95 ? 0.35 : 1.1))
 const foodDays = (s: State) => { const n = -(net(s, 'food')); return n > 0.2 ? s.res.food / n : 999 }
 /** Water, parts or food run low and this place has nothing: go to the nearest place that has it. */
 const best = (s: State, id: string) => { const f = plan(s, id, 'normal'); if (f && f.fuel <= s.res.fuel * 0.9) return f; const e = plan(s, id, 'eco'); return e && e.fuel <= s.res.fuel ? e : plan(s, id, 'drift') }

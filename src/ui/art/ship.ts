@@ -207,7 +207,7 @@ export function drawMarks(c: CanvasRenderingContext2D, s: State, v: View, actors
     else if (cell > 98 || v.mod === m.id) { const [nx, ny] = px(m, 50, 7); c.font = `600 ${Math.min(12.500, cell * 0.105)}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; const n = v.names[m.k]; c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = 'rgba(26,16,36,.72)'; const yy = isOuter(m) ? ny + 4 : ny + 3; c.strokeText(n, nx, yy, cell - 10); c.fillStyle = '#fff3d8'; c.fillText(n, nx, yy, cell - 10) }
   }
   if (v.place) for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (!placeError(s, v.place, x, y)) {
-    const l = preview(s, v.place, x, y), up = l.filter((q) => q.good).length, down = l.length - up, [cx, cy] = px({ x, y }, 50, 62)
+    const l = preview(s, v.place, x, y), up = l.filter((q) => q.good).length, down = l.length - up, [cx, cy] = px({ x, y }, 50, CH * 0.5)
     if (up) tag(c, '+' + up, cx + (down ? -16 : 0), cy, '#234a41', '#fff6e2', 14); if (down) tag(c, '−' + down, cx + (up ? 16 : 0), cy, '#5a2438', '#fff6e2', 14)
   }
   for (const p of s.crew) if (p.alive && (v.person === p.id || p.critical)) { const a = actors.get(p.id); if (a) tag(c, p.name, v.ox + a.x * v.k, v.oy + (a.y - 46) * v.k, p.critical ? INK.rose : INK.cream, '#1a1230', 12, v.w) }
