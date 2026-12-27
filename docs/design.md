@@ -82,7 +82,7 @@ Two smaller assumptions are shown as estimated: a strong plasma drive (5 mm/s²,
 
 - Repairs without parts are possible. They are slow and do not last.
 - Saving mode turns off all but life support.
-- A call for help brings a supply drone, once every 400 days, inside the Solar System.
+- A call for help brings a supply drone, once every 400 days. It works in the Solar System and at stars joined to it by lighthouses.
 
 ## Look
 

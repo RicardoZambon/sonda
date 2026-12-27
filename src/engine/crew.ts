@@ -44,7 +44,9 @@ export function openTasks(s: State): Open[] {
     } else if (m.cond < 80 && !(isOuter(m) && !canGoOut(s)) && live.has(m.id)) o.push({ k: 'maintain', duty: 'repair', urg: (86 - m.cond) * 1.1, cap: 1, mod: m.id })
     if (m.k === 'greenhouse' && works(m) && m.tend < 86) o.push({ k: 'tend', duty: 'grow', urg: (100 - m.tend) * 0.9, cap: 1, mod: m.id })
   }
-  const shop = ready(s, 'workshop')[0]
+  /** The one with the good neighbour comes first. */
+  const best = (k: 'workshop' | 'airlock', link: string) => { const l = ready(s, k); return l.find((m) => linked(s, m, link)) ?? l[0] }
+  const shop = best('workshop', 'supply')
   if (shop && s.policy.craft && s.res.parts < Math.min(s.policy.partsGoal, capacity(s).parts) && s.res.metals >= 1) o.push({ k: 'craft', duty: 'build', urg: s.res.parts < 8 ? 45 : 22, cap: 1, mod: shop.id })
   for (const p of s.crew) if (p.alive) {
     const w = worst(p)
@@ -56,7 +58,7 @@ export function openTasks(s: State): Open[] {
   for (const l of lab) o.push({ k: 'study', duty: 'study', urg: 12, cap: 2, mod: l.id })
   if (s.mining != null && s.at && !s.flight && canGoOut(s)) {
     const site = s.sites[s.at]?.[s.mining]
-    if (site && site.left > 0 && !(s.res.fuel < 0.04 && landingCost(s.at!, site.k)) && s.res[site.k] < capacity(s)[site.k] - 0.5) o.push({ k: 'mine', duty: 'outside', urg: 40, cap: 3, site: s.mining, mod: ready(s, 'airlock')[0].id })
+    if (site && site.left > 0 && !(s.res.fuel < 0.04 && landingCost(s.at!, site.k)) && s.res[site.k] < capacity(s)[site.k] - 0.5) o.push({ k: 'mine', duty: 'outside', urg: 40, cap: 3, site: s.mining, mod: best('airlock', 'short').id })
   }
   if (s.lamp && s.at === s.lamp.at && !s.flight && canGoOut(s)) o.push({ k: 'light', duty: 'outside', urg: 46, cap: 2, mod: ready(s, 'airlock')[0].id })
   return o

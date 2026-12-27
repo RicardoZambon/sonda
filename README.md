@@ -11,6 +11,8 @@ Open `dist/index.html` in a browser. It is one file. It needs no server and no n
 2. Something breaks on the way. The panel on the left says what is wrong and who takes care of it.
 3. At the Moon, build a probe bay, launch a probe and mine ice.
 4. The next goal is always on the patch with the dashed border.
+5. After Mars the way is yours. Each region gives something and asks for something.
+6. At another star you can write a page of the atlas, light a lighthouse, and one day leave a second village.
 
 Time stops when something important happens. The voyage is saved in the browser by itself. The menu has three more slots and a file for backup.
 
@@ -20,6 +22,8 @@ Time stops when something important happens. The voyage is saved in the browser 
 - Two greenhouses feed five people. They need light or a reactor.
 - Panels give a quarter of the power at twice the distance.
 - Mine ice whenever you can. It becomes water.
+- Before you build, look at the signs on the free places. A noisy room beside the beds costs sleep.
+- In a storm send everyone to the shelter. One storm in the open makes the whole crew ill.
 - Give each duty to someone. Three dots mean "responsible". No dots mean "never".
 
 ### Keys
@@ -48,6 +52,7 @@ npm run data     # download the source data again
 - [Design](docs/design.md)
 - [Data: sources, licences, errors](docs/data.md)
 - [Simulation results](docs/simulation.md)
+- [Checks by hand: sound, files, touch, new players](docs/checks.md)
 
 ## Data credits
 

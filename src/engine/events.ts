@@ -3,7 +3,7 @@ import { alive, bond, chance, change, hurt, log, tie, who, worst, halt, hour } f
 import { bedOf, hasTech, makePerson, POOL_SIZE } from './crew'
 import { BEDS, count, has, isOuter, mod, near, ready } from './modules'
 import { chain, foundHarbour, lessonOf } from './skies'
-import { bondAll, closest, CUSTOMS, linked, loud, MASTER, TALENTS } from './village'
+import { bondAll, closest, CUSTOMS, linked, loud, MASTER, partnerOf, TALENTS } from './village'
 import { between, pick, rand } from './rng'
 import { starDistance } from './flight'
 import { SKILLS, type GameEvent, type Person, type Skill, type State } from './types'
@@ -32,7 +32,7 @@ export const EVENTS: EventSpec[] = [
   { id: 'adrift', w: 0, gap: 0, when: () => null, choices: [
     { k: 'line', can: (s, e) => !!best(s, 'eva', e.who), run: (s, e) => {
       const r = best(s, 'eva', e.who)!, p = P0(s, e); bond(s, r.id, p.id, 25); e.who = [p.id, r.id]
-      if (chance(s, 0.6 + r.skills.eva * 0.05)) { p.boost += 6; r.boost += 8; r.skills.eva += 0.3; return 'good' }
+      if (chance(s, 0.6 + r.skills.eva * 0.05)) { p.boost += 6; r.boost += 8; r.skills.eva = Math.min(10, r.skills.eva + 0.3); return 'good' }
       hurt(s, p, 'injury', 38); hurt(s, r, 'injury', 22); return 'bad'
     } },
     { k: 'ship', can: (s) => s.res.fuel >= 6, run: (s, e) => { change(s, 'fuel', 'event', -6); delay(s, 12); hurt(s, P0(s, e), 'injury', 12); all(s, 3); return 'ok' } },
@@ -70,7 +70,7 @@ export const EVENTS: EventSpec[] = [
   ] },
   { id: 'blight', w: 2, gap: 260, when: (s) => count(s, 'greenhouse') ? { who: best(s, 'botany') ? [best(s, 'botany')!.id] : [], n: ready(s, 'greenhouse')[0]?.id ?? 0 } : null, choices: [
     { k: 'cut', run: (s, e) => { const m = mod(s, e.n ?? 0); if (m) m.tend = 0; change(s, 'food', 'event', -15); return 'ok' } },
-    { k: 'treat', can: (_s, e) => e.who.length > 0, run: (s, e) => { const ok = chance(s, 0.4 + P0(s, e).skills.botany * 0.07); if (!ok) { for (const m of s.mods) if (m.k === 'greenhouse') m.tend = 0; change(s, 'food', 'event', -45); return 'bad' } P0(s, e).skills.botany += 0.3; s.knowledge += 3; return 'good' } },
+    { k: 'treat', can: (_s, e) => e.who.length > 0, run: (s, e) => { const ok = chance(s, 0.4 + P0(s, e).skills.botany * 0.07); if (!ok) { for (const m of s.mods) if (m.k === 'greenhouse') m.tend = 0; change(s, 'food', 'event', -45); return 'bad' } P0(s, e).skills.botany = Math.min(10, P0(s, e).skills.botany + 0.3); s.knowledge += 3; return 'good' } },
     { k: 'leave', run: (s) => { for (const m of s.mods) if (m.k === 'greenhouse') m.tend = 0; change(s, 'food', 'event', -90); return 'ok' } },
   ] },
   { id: 'dust', w: 2, gap: 200, when: (s) => s.flight?.kind === 'cruise' && s.t > 1500 ? { who: [] } : null, choices: [
@@ -83,7 +83,7 @@ export const EVENTS: EventSpec[] = [
     { k: 'study', run: (s) => { delay(s, 12); s.knowledge += 6; return 'ok' } },
     { k: 'leave', run: () => 'ok' },
   ] },
-  { id: 'news', w: 2, gap: 320, when: (s) => s.sys === 'sol' && s.t > 900 ? ANY(s) : null, choices: [
+  { id: 'news', w: 2, gap: 320, when: (s) => s.sys === 'sol' && s.flight?.kind !== 'needle' && s.t > 900 ? ANY(s) : null, choices: [
     { k: 'now', run: (s, e) => { P0(s, e).boost -= 14; for (const q of alive(s)) bond(s, q.id, P0(s, e).id, 8); return 'ok' } },
     { k: 'friend', can: (s, e) => !!friend(s, P0(s, e)), run: (s, e) => { const f = friend(s, P0(s, e))!; P0(s, e).boost -= 7; bond(s, f.id, P0(s, e).id, 14); e.who.push(f.id); return 'ok' } },
     { k: 'hide', run: (s, e) => { if (chance(s, 0.6)) { P0(s, e).boost -= 22; for (const q of alive(s)) bond(s, q.id, P0(s, e).id, -9); return 'bad' } P0(s, e).boost -= 10; return 'good' } },
@@ -147,7 +147,7 @@ export const EVENTS: EventSpec[] = [
   ] },
   { id: 'noise', w: 4, gap: 200, when: (s) => { const q = s.mods.find((m) => m.k === 'quarters' && !m.build && linked(s, m, 'noise')); if (!q) return null; const p = alive(s).find((p) => bedOf(s, p) === q); return p ? { who: [p.id], n: near(s, q).find(loud)!.id } : null }, choices: [
     { k: 'pad', can: (s) => s.res.parts >= 6, run: (s, e) => { change(s, 'parts', 'event', -6); const m = mod(s, e.n!); if (m) m.mute = true; P0(s, e).boost += 6; return 'ok' } },
-    { k: 'swap', can: (s) => count(s, 'quarters') > 1, run: (s, e) => { const p = P0(s, e), q = s.mods.find((m) => m.k === 'quarters' && !m.build && m !== bedOf(s, p)); p.room = q?.id; p.boost += 3; return 'ok' } },
+    { k: 'swap', can: (s) => count(s, 'quarters') > 1, run: (s, e) => { const p = P0(s, e), q = s.mods.find((m) => m.k === 'quarters' && !m.build && m !== bedOf(s, p)); p.room = q?.id; const love = partnerOf(s, p); if (love) love.room = q?.id; p.boost += 3; return 'ok' } },
     { k: 'bear', run: (s, e) => { P0(s, e).boost -= 6; return 'ok' } },
   ] },
   { id: 'lesson', w: 4, gap: 90, when: (s) => { const o: Partial<GameEvent>[] = []; for (const [i, k] of SKILLS.entries()) { const m = best(s, k); if (!m || m.skills[k] < 5.5) continue; for (const p of alive(s)) if (p !== m && !p.critical && p.skills[k] < 4 && tie(s, p.id, m.id) > 0) o.push({ who: [p.id, m.id], n: i }) } return o.length ? pick(s, o) : null }, choices: [
@@ -189,7 +189,7 @@ export const EVENTS: EventSpec[] = [
     { k: 'none', run: (s) => { all(s, -16); return 'ok' } },
   ] },
   { id: 'miners', w: 3, gap: 520, when: (s) => far(s) && s.t > 200 * 24 ? { who: best(s, 'engineer') ? [best(s, 'engineer')!.id] : [] } : null, choices: [
-    { k: 'fix', can: (s, e) => e.who.length > 0 && s.res.parts >= 12, run: (s, e) => { change(s, 'parts', 'event', -12); delay(s, 96); if (chance(s, 0.4 + P0(s, e).skills.engineer * 0.07)) { s.stats.rescued += 3; s.lastHelp = -1e6; change(s, 'metals', 'event', 25); all(s, 8); return 'good' } if (room(s, 1)) join(s, 20); s.stats.rescued += 2; all(s, 2); return 'bad' } },
+    { k: 'fix', can: (s, e) => e.who.length > 0 && s.res.parts >= 12, run: (s, e) => { change(s, 'parts', 'event', -12); delay(s, 96); if (chance(s, 0.4 + P0(s, e).skills.engineer * 0.07)) { s.stats.rescued += 3; s.lastHelp = -1e6; change(s, 'metals', 'event', 25); all(s, 8); return 'good' } const came = room(s, 1) && join(s, 20); s.stats.rescued += came ? 2 : 3; all(s, 2); return came ? 'bad' : 'wait' } },
     { k: 'tow', can: (s) => s.res.fuel >= 9 && room(s, 1), run: (s) => { change(s, 'fuel', 'event', -9); delay(s, 72); join(s, 0); s.stats.rescued += 2; all(s, 5); return 'ok' } },
     { k: 'air', can: (s) => s.res.oxygen >= 70 && s.res.food >= 90, run: (s) => { change(s, 'oxygen', 'event', -50); change(s, 'food', 'event', -70); s.stats.rescued += 3; all(s, 4); return 'ok' } },
     { k: 'none', run: (s) => { all(s, -16); return 'ok' } },
@@ -200,7 +200,7 @@ export const EVENTS: EventSpec[] = [
     { k: 'none', run: (s) => { all(s, -9); return 'ok' } },
   ] },
   { id: 'sleeperUp', w: 0, gap: 0, when: () => null, choices: [
-    { k: 'welcome', run: (s) => { join(s, 6); all(s, 7); return 'ok' } },
+    { k: 'welcome', run: (s, e) => { const p = join(s, 6); if (p) e.who = [p.id]; all(s, 7); return 'ok' } },
   ] },
   { id: 'blamed', w: 2, gap: 1e6, when: (s) => far(s) && room(s, 1) && s.t > 250 * 24 ? { who: [] } : null, choices: [
     { k: 'trust', run: (s) => { const p = join(s, 10); if (p) { p.skills[p.job] = Math.min(10, p.skills[p.job] + 1.5); bondAll(s, -14, p) } return 'ok' } },

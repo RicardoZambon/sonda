@@ -6,7 +6,7 @@ export const RES: Res[] = ['oxygen', 'water', 'food', 'parts', 'metals', 'ice', 
 export type Kind = 'drive' | 'bridge' | 'quarters' | 'common' | 'solar' | 'battery' | 'reactor' | 'greenhouse' | 'water' | 'air' | 'workshop' | 'medbay' | 'storage' | 'probes' | 'airlock' | 'lab' | 'refinery' | 'needle'
 export type FaultKind = 'fault' | 'leak' | 'fire' | 'breach'
 export interface Fault { k: FaultKind; need: number; done: number; age: number; parts: boolean | null }
-export interface Module { id: number; k: Kind; x: number; y: number; cond: number; on: boolean; off: boolean; fault: Fault | null; build: { need: number; done: number } | null; tend: number; charge: number; /** Padded walls: nobody hears it. */ mute?: boolean }
+export interface Module { id: number; k: Kind; x: number; y: number; cond: number; on: boolean; off: boolean; fault: Fault | null; build: { need: number; done: number; /** Metals that went in. */ paid?: number } | null; tend: number; charge: number; /** Padded walls: nobody hears it. */ mute?: boolean }
 
 export type Skill = 'pilot' | 'engineer' | 'botany' | 'medicine' | 'science' | 'eva'
 export const SKILLS: Skill[] = ['pilot', 'engineer', 'botany', 'medicine', 'science', 'eva']

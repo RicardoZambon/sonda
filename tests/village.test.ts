@@ -7,7 +7,7 @@ import { plan, starDistance } from '../src/engine/flight'
 import * as G from '../src/engine/game'
 import { SKY, STARS } from '../src/engine/bodies'
 import { GOALS, goalStep } from '../src/engine/goals'
-import { chain, chained, foundHarbour, HARBOUR, jumpCost, knows, LESSONS, lessonOf, lightWork, PAGE_HOURS, reachOf, survey } from '../src/engine/skies'
+import { chain, chained, foundHarbour, HARBOUR, jumpCost, knows, LESSONS, lessonOf, lightWork, PAGE_HOURS, reachOf, settlers, survey } from '../src/engine/skies'
 import { LINKS, linksOf, preview, rooms, TALENTS } from '../src/engine/village'
 import type { Kind, State } from '../src/engine/types'
 
@@ -96,5 +96,26 @@ describe('goals', () => {
   it('counts a world of another star on any route', () => {
     const s = quiet(); s.sys = 'proxima'; s.at = 'proxima/b'; s.stats.jumps = 1; s.visited.push('proxima/b'); for (let i = 0; i < 12; i++) { s.pause = null; goalStep(s) }
     expect(s.won).toBe(s.t); expect(s.goalsDone.map((g) => g.id)).not.toContain('belt'); expect(GOALS[s.goal].id).toBe('moon'); expect(s.goalsDone.length).toBe(new Set(s.goalsDone.map((g) => g.id)).size)
+  })
+})
+
+describe('found in the second review', () => {
+  it('gives back what a building took, not more', () => {
+    const s = quiet(); s.pages = ['barnard']; s.knowledge = 100; s.res.metals = 60; s.res.parts = 60; const a = s.res.metals; const spot = () => { for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) if (!G.placeError(s, 'reactor', x, y)) return [x, y]; return [0, 0] }
+    for (let i = 0; i < 5; i++) { const [x, y] = spot(); expect(G.build(s, 'reactor', x, y)).toBeNull(); expect(G.scrap(s, s.mods.at(-1)!.id)).toBeNull() }
+    expect(s.res.metals).toBeCloseTo(a)
+  })
+  it('refuses damaged saves with a decision open or in the details', () => {
+    const base = G.save(quiet()), bad: ((q: State) => void)[] = [
+      (q) => { q.event = { id: 'zzz', t: 0, who: [] } }, (q) => { q.event = { id: 'birthday', t: 0, who: [99] } }, (q) => { q.event = { id: 'birthday', t: 0, who: [1] }; q.mods = [] },
+      (q) => { q.event = { id: 'birthday', t: 0, who: [1] }; q.level = 'x' as never }, (q) => { q.pages = ['zzz'] }, (q) => { q.log = [null as never] }, (q) => { q.mods = q.mods.filter((m) => m.k !== 'bridge') },
+      (q) => { q.crew[0] = {} as never }, (q) => { q.crew[0].mood = 'x' as never }, (q) => { q.knowledge = 'x' as never }, (q) => { q.crew[1].id = q.crew[0].id }, (q) => { q.mods[1].x = q.mods[0].x; q.mods[1].y = q.mods[0].y },
+      (q) => { q.harbour = { body: 'zzz', t: 1 } }, (q) => { q.mods[3].k = 'castle' as never }, (q) => { q.mods = Array.from({ length: 1500 }, () => q.mods[0]) }, (q) => { q.crew[0].conds = null as never }, (q) => { q.ties = null as never }]
+    for (const f of bad) { const q = JSON.parse(base) as State; f(q); expect(G.read(JSON.stringify(q)).err, f.toString()).toBe('broken') }
+  })
+  it('leaves nobody tied to a person who stayed behind', () => {
+    const s = quiet(); s.sys = 'proxima'; s.at = 'proxima/b'; const [a, b, c, d] = s.crew; a.partner = b.id; b.partner = a.id; c.partner = d.id; d.partner = c.id; c.mood = 100
+    const ids = settlers(s); expect(ids).toEqual(expect.arrayContaining([a.id, b.id])); expect(ids).not.toContain(c.id); expect(ids).not.toContain(d.id)
+    foundHarbour(s, [a.id, b.id, c.id]); expect(d.partner).toBeUndefined()
   })
 })

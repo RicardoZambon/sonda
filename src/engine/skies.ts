@@ -78,13 +78,15 @@ export function harbourError(s: State): string | null {
 }
 /** The three who wish to stay: a couple first, then those who feel at home far away. */
 export function settlers(s: State): number[] {
+  const partnerIn = (p: { partner?: number }) => p.partner !== undefined && alive(s).some((q) => q.id === p.partner)
   const l = alive(s).filter((p) => !p.critical), pair = l.filter((p) => p.partner !== undefined && l.some((q) => q.id === p.partner)).slice(0, 2)
   if (pair.length === 2 && pair[0].partner !== pair[1].id) pair[1] = l.find((q) => q.id === pair[0].partner)!
-  return [...pair, ...l.filter((p) => !pair.includes(p)).sort((a, b) => b.mood - a.mood || a.id - b.id)].slice(0, 3).map((p) => p.id)
+  return [...pair, ...l.filter((p) => !pair.includes(p)).sort((a, b) => Number(!!partnerIn(a)) - Number(!!partnerIn(b)) || b.mood - a.mood || a.id - b.id)].slice(0, 3).map((p) => p.id)
 }
 export function askHarbour(s: State): string | null { const e = harbourError(s); if (e) return e; s.event = { id: 'harbour', t: s.t, who: settlers(s), body: s.at! }; return null }
 export function foundHarbour(s: State, ids: number[]) {
   for (const r of ['metals', 'parts', 'food'] as const) change(s, r, 'light', -HARBOUR[r])
   for (const p of s.crew) if (ids.includes(p.id)) { p.alive = false; p.left = { t: s.t, body: s.at! }; p.order = null; p.outside = false }
+  for (const p of alive(s)) if (p.partner !== undefined && ids.includes(p.partner)) p.partner = undefined
   s.harbour = { body: s.at!, t: s.t }; bondAll(s, 10); for (const p of alive(s)) p.boost += 12
 }

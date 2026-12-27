@@ -1,3 +1,4 @@
+import { sound } from './check'
 import { ambient, BODIES, SKY, STAR } from './bodies'
 import { alive, change, chance, clamp, decayFlow, halt, hour, hurt, LEVEL, log, who } from './core'
 import { crewStep, hasTech, makePerson, openTasks, shield } from './crew'
@@ -115,7 +116,7 @@ function resourceStep(s: State) {
     m.tend = Math.max(0, m.tend - 1.3)
     if (s.res.water <= 0) continue
     const wet = (linked(s, m, 'wet') ? 1.1 : 1) * (talent(s, 'harvest') ? 1.15 : 1) * (knows(s, 'plain') ? 1.15 : 1), g = m.tend / 100 * eff(m)
-    change(s, 'food', 'greenhouse', 0.22 * g * wet); change(s, 'oxygen', 'greenhouse', 0.03 * g); change(s, 'water', 'greenhouse', s.res.food >= capacity(s).food * 0.98 ? -0.01 : -0.04) // With a full store the gardener keeps the plants small.
+    change(s, 'food', 'greenhouse', 0.22 * g * wet); change(s, 'oxygen', 'greenhouse', 0.03 * g); change(s, 'water', 'greenhouse', s.res.food >= capacity(s).food * 0.98 ? -0.01 : s.custom === 'garden' ? -0.052 : -0.04) // With a full store the gardener keeps the plants small.
     s.co2 = clamp(s.co2 - 0.2 * g)
   }
   const eat = 0.075 * n * (s.policy.rations ? 0.7 : 1) * (s.custom === 'table' ? 1.08 : 1)
@@ -323,7 +324,7 @@ export function jump(s: State, to: string): Err {
   const ly = starDistance(s.sys, to), n = s.mods.find((m) => m.k === 'needle')!
   change(s, 'helium', 'needle', -jumpCost(s, to)); n.charge = 0
   s.flight = { kind: 'needle', dest: to, from: { id: null, pos: s.pos, t: s.t, to: s.t, turn: 0, spin: 0 }, total: needleHours(ly), prog: 0, mode: 'normal', sys: s.sys, toSys: to, ta: 0, delay: 0 }
-  s.at = null; s.mining = null; s.probes = []; s.drone = null; s.storm = null
+  s.at = null; s.mining = null; s.lamp = null; s.probes = []; s.drone = null; s.storm = null
   log(s, 'jump', { star: STAR[to].name }, 1)
   return null
 }
@@ -362,7 +363,7 @@ export function build(s: State, k: Kind, x: number, y: number): Err {
   if (s.res.metals < metalsFor(s, k)) return 'noMetals'
   if (s.res.parts < sp.parts) return 'noParts'
   change(s, 'metals', 'build', -metalsFor(s, k)); change(s, 'parts', 'build', -sp.parts)
-  s.mods.push({ ...newMod(s, k, x, y), on: false, tend: 30, build: { need: sp.hours, done: 0 } }); s.rev++
+  s.mods.push({ ...newMod(s, k, x, y), on: false, tend: 30, build: { need: sp.hours, done: 0, paid: metalsFor(s, k) } }); s.rev++
   log(s, 'buildGo', { mod: '@mod.' + k })
   return null
 }
@@ -379,7 +380,7 @@ export function scrap(s: State, id: number): Err {
   const e = scrapError(s, id); if (e) return e
   const m = mod(s, id)!, k = m.build ? 1 : 0.5
   s.mods = s.mods.filter((q) => q !== m); s.rev++
-  change(s, 'metals', 'scrap', SPEC[m.k].metals * k); change(s, 'parts', 'scrap', SPEC[m.k].parts * k)
+  change(s, 'metals', 'scrap', m.build ? m.build.paid ?? metalsFor(s, m.k) : SPEC[m.k].metals * k); change(s, 'parts', 'scrap', SPEC[m.k].parts * k)
   const b = s.mods.find((q) => q.k === 'bridge')!.id
   for (const p of s.crew) { if (p.at === id) p.at = b; if (p.order?.mod === id) p.order = null; if (p.task.mod === id) p.task = { k: 'rest', mod: b, why: 'idle' } }
   const cap = capacity(s); for (const r in cap) { const over = s.res[r as 'water'] - cap[r as 'water']; if (over > 0) change(s, r as 'water', 'scrap', -over) }
@@ -419,14 +420,17 @@ export function read(text: string): { s: State | null; err: 'notSave' | 'newer' 
   try { s = JSON.parse(text) } catch { return { s: null, err: 'notSave' } }
   if (!s || typeof s !== 'object' || typeof s.v !== 'number' || !Array.isArray(s.mods) || !Array.isArray(s.crew)) return { s: null, err: 'notSave' }
   if (s.v > VERSION) return { s: null, err: 'newer' }
+  if (s.mods.length > W * H || s.crew.length > 60) return { s: null, err: 'broken' }
   try {
     const blank = newGame(1)
     if (s.v < 3) { s.custom = null; s.lights = []; s.lamp = null; s.survey = {}; s.pages = []; s.harbour = null; s.goal = nextGoal(s) }
     for (const k in blank) if (!(k in s)) return { s: null, err: 'broken' }
+    if (s.v < 2 && s.flight?.kind === 'needle') { const f = s.flight; f.from = { ...f.from, to: f.from.t, turn: 0, spin: 0 }; f.ta ??= 0; f.delay ??= 0 }
     if (s.v < 2 && s.flight?.kind === 'cruise') { const f = s.flight; f.from = aim(f.sys, { ...f.from, to: f.from.t, turn: 0, spin: 0 }, f.dest, f.edge, f.total) }
     s.v = VERSION
+    if (!sound(s, blank)) return { s: null, err: 'broken' }
     // A damaged save shows itself in the first hours. Try them on a copy.
-    const c = structuredClone(s); for (let i = 0; i < 24; i++) { c.pause = null; tick(c) } alive(c).forEach((p) => p.name.length)
+    const c = structuredClone(s); c.event = null; if (!c.over) for (let i = 0; i < 24; i++) { c.pause = null; tick(c) } alive(c).forEach((p) => p.name.length)
     for (const v of [...Object.values(c.res), c.battery, c.t, ...c.pos]) if (!Number.isFinite(v)) return { s: null, err: 'broken' }
   } catch { return { s: null, err: 'broken' } }
   return { s, err: null }
