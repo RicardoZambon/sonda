@@ -11,7 +11,7 @@ export const CORE: Dict = {
   'about.solar': ['Produz energia com a luz da estrela. A luz cai com o quadrado da distância. Precisa de espaço livre acima ou abaixo.', 'Makes power from starlight. The light falls with the square of the distance. Needs open space above or below.'],
   'about.battery': ['Guarda 420 kWh para a sombra, os picos e as falhas.', 'Stores 420 kWh for shadow, peaks and faults.'],
   'about.reactor': ['34 kW em qualquer lugar. É barulhento e dá um pouco de radiação a quem fica nas salas ao lado.', '34 kW anywhere. It is noisy and gives a little radiation to people in the rooms next to it.'],
-  'about.greenhouse': ['Alimento e um pouco de oxigênio. Precisa de luz elétrica, água e alguém que cuide. Rende 10% mais ao lado da recicladora de água.', 'Food and a little oxygen. Needs electric light, water and someone to tend it. Gives 10% more next to the water recycler.'],
+  'about.greenhouse': ['Alimento e um pouco de oxigênio. Precisa de luz elétrica, água e alguém que cuide. Rende 10% mais ao lado da recicladora de água. Com o depósito cheio, gasta menos água.', 'Food and a little oxygen. Needs electric light, water and someone to tend it. Gives 10% more next to the water recycler. With a full store it uses less water.'],
   'about.water': ['Recupera 90% da água usada por até 8 pessoas. Também derrete gelo.', 'Recovers 90% of the water used by up to 8 people. It also melts ice.'],
   'about.air': ['Retira o gás carbônico e faz oxigênio a partir da água, para até 10 pessoas.', 'Removes carbon dioxide and makes oxygen from water, for up to 10 people.'],
   'about.workshop': ['Transforma metais em peças. Consertos perto dela ou de um depósito são mais rápidos.', 'Turns metals into parts. Repairs near it or near a store go faster.'],

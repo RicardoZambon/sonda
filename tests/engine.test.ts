@@ -3,10 +3,10 @@ import { alerts } from '../src/engine/alerts'
 import { alive, change, daysLeft } from '../src/engine/core'
 import { openTasks } from '../src/engine/crew'
 import { answer, canChoose, EVENT, EVENTS } from '../src/engine/events'
-import { needleHelium, plan, starDistance } from '../src/engine/flight'
+import { needleHelium, plan, share, starDistance, wayPoint } from '../src/engine/flight'
 import * as G from '../src/engine/game'
 import { NEEDLE_KWH, NEEDLE_LY, paths, SPEC, walk } from '../src/engine/modules'
-import { lightAt } from '../src/engine/orbits'
+import { len, lightAt, posAU, sub } from '../src/engine/orbits'
 import { BODIES, STARS } from '../src/engine/bodies'
 import type { Kind, State } from '../src/engine/types'
 
@@ -179,5 +179,16 @@ describe('found in review', () => {
     const seen = new Set(['sol']); for (let n = 0; n < seen.size + 1; n++) for (const a of [...seen]) for (const b of STARS) if (starDistance(a, b.id) <= NEEDLE_LY) seen.add(b.id)
     expect(STARS.filter((x) => !seen.has(x.id)).map((x) => x.id)).toEqual([])
     for (const x of STARS.slice(1)) { const min = Math.min(...STARS.filter((y) => y.id !== x.id).map((y) => needleHelium(starDistance(x.id, y.id)))); expect(BODIES[x.id + '/x'].sites.find((q) => q.k === 'helium')!.lo).toBeGreaterThanOrEqual(min) }
+  })
+  it('a flight never jumps from side to side, for any start day', () => {
+    for (let day = 0; day < 1500; day += 97) for (const id of ['mercury', 'venus', 'mars', 'eros', 'ceres', 'callisto', 'titan']) for (const mode of ['eco', 'normal', 'fast'] as const) {
+      const s = G.newGame(1); s.t = 6 + day * 24; s.pos = posAU('earth', 2466793.5 + s.t / 24)
+      const p = plan(s, id, mode)!, at = (h: number) => wayPoint('sol', p.from, id, undefined, share(h, p.hours, p.ta), s.t + h)
+      expect(len(sub(at(0), s.pos))).toBeLessThan(1e-6)
+      expect(len(sub(at(p.hours), posAU(id, 2466793.5 + (s.t + p.hours) / 24)))).toBeLessThan(1e-6)
+      let last = at(0), most = 0
+      for (let h = 12; h <= p.hours; h += 12) { const q = at(h); most = Math.max(most, len(sub(q, last)) * 149597870.7 / 43200); last = q }
+      expect(most, `${id} ${mode} day ${day}, km/s`).toBeLessThan(220)
+    }
   })
 })

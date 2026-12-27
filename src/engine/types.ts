@@ -29,7 +29,7 @@ export interface Person {
   at: number; task: Task; order: Task | null; asleep: boolean; joined: number; outside: boolean; boost: number
 }
 export type Mode = 'eco' | 'normal' | 'fast' | 'drift'
-export interface Flight { kind: 'cruise' | 'needle'; dest: string; from: { id: string | null; pos: Vec; t: number }; edge?: Vec; total: number; prog: number; mode: Mode; sys: string; toSys: string; ta: number; delay: number }
+export interface Flight { kind: 'cruise' | 'needle'; dest: string; from: { id: string | null; pos: Vec; t: number; to: number; turn: number; spin: number }; edge?: Vec; total: number; prog: number; mode: Mode; sys: string; toSys: string; ta: number; delay: number }
 export interface Site { k: SiteKind; amount: number; left: number; rich: number; cert: number }
 export interface Probe { id: number; target: string; t0: number; t1: number; q: number; from: Vec; to: Vec }
 export interface Log { t: number; k: string; p: Record<string, string | number>; lv: 0 | 1 | 2 | 3 }

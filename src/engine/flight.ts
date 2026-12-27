@@ -1,5 +1,5 @@
 import { AU_KM, BODIES, STAR } from './bodies'
-import { add, len, mul, needleEdge, posAU, sub, type Vec } from './orbits'
+import { len, mul, needleEdge, posAU, sub, type Vec } from './orbits'
 import type { Flight, Mode, State } from './types'
 import { NEEDLE_DAYS } from './modules'
 
@@ -27,16 +27,18 @@ export const massFactor = (s: State) => 0.6 + 0.028 * s.mods.length
 export const EDGE = 'edge'
 export interface Plan { dest: string; mode: Mode; hours: number; ta: number; fuel: number; au: number; minSun: number; maxSun: number; light: number; peak: number; from: From; edge?: Vec }
 /** Where a flight begins: a body, or a free place that goes round the star. */
-export type From = { id: string | null; pos: Vec; t: number }
+type Start = { id: string | null; pos: Vec; t: number }
+/** `turn` is the angle flown round the star, `to` the arrival, `spin` how fast the two orbits turn against each other. */
+export type From = Start & { to: number; turn: number; spin: number }
 
 /** A free ship goes round the star like any body at that distance. */
 function drift(p: Vec, sys: string, days: number): Vec {
   const r = Math.max(len(p), 0.01), a = 2 * Math.PI * days / (365.25 * Math.sqrt(r ** 3 / STAR[sys].mass)), c = Math.cos(a), n = Math.sin(a)
   return [p[0] * c - p[1] * n, p[0] * n + p[1] * c, p[2]]
 }
-const free = (sys: string, f: From, t: number): Vec => f.id ? posAU(f.id, jd({ t })) : drift(f.pos, sys, (t - f.t) / 24)
+const free = (sys: string, f: Start, t: number): Vec => f.id ? posAU(f.id, jd({ t })) : drift(f.pos, sys, (t - f.t) / 24)
 /** The first moment when the ship can be where the target is. Without thrust the ship would stay on the orbit of its start, so only the difference between the two orbits must be flown. */
-export function meet(sys: string, from: From, target: (t: number) => Vec, a: number, v: number) {
+export function meet(sys: string, from: Start, target: (t: number) => Vec, a: number, v: number) {
   const gap = (h: number) => Math.max(len(sub(target(from.t + h), free(sys, from, from.t + h))), 1e-6)
   const late = (h: number) => flightTime(gap(h), a, v).hours - h
   const step = Math.max(1, late(0) / 40)
@@ -46,24 +48,37 @@ export function meet(sys: string, from: From, target: (t: number) => Vec, a: num
   return { ...flightTime(gap(hi), a, v), au: gap(hi) }
 }
 const targetOf = (sys: string, dest: string, edge: Vec | undefined, t0: number) => (t: number): Vec => edge ? drift(edge, sys, (t - t0) / 24) : posAU(dest, jd({ t }))
-/** The place on the way: the start orbit changes smoothly into the target orbit, with the right speed at both ends. */
+const angle = (p: Vec) => Math.atan2(p[1], p[0])
+const wrap = (x: number) => x - 2 * Math.PI * Math.round(x / 2 / Math.PI)
+/** Fixes the side on which the flight goes round the star: the short one at the planned arrival. Then it walks back in time to learn how fast the two ends turn against each other. */
+function aim(sys: string, from: From, dest: string, edge: Vec | undefined, hours: number): From {
+  const to = from.t + hours, target = targetOf(sys, dest, edge, from.t), raw = (t: number) => angle(target(t)) - angle(free(sys, from, t))
+  const turn = wrap(raw(to)), n = Math.max(2, Math.ceil(hours / 120))
+  let back = turn
+  for (let k = 1; k <= n; k++) back += wrap(raw(to - hours * k / n) - back)
+  return { ...from, to, turn, spin: (turn - back) / hours }
+}
+/** The place on the way: the start orbit changes smoothly into the target orbit, with the right speed at both ends. Angle and distance change apart from each other, so the way goes round the star and never jumps from side to side. */
 export function wayPoint(sys: string, from: From, dest: string, edge: Vec | undefined, part: number, t: number): Vec {
-  const a = free(sys, from, t), b = targetOf(sys, dest, edge, from.t)(t)
-  // The way bends round the star instead of going through it. The bend grows with the angle between the two ends, so a short hop stays straight.
-  const la = len(a) || 1, lb = len(b) || 1, turn = len(sub(mul(a, 1 / la), mul(b, 1 / lb))) / 2
-  const p = add(mul(a, 1 - part), mul(b, part)), r = len(p), keep = 0.5 * Math.min(la, lb) * turn
-  return r > 1e-9 ? mul(p, Math.sqrt(r * r + keep * keep * 4 * part * (1 - part)) / r) : p
+  const a = free(sys, from, t), b = targetOf(sys, dest, edge, from.t)(t), la = len(a) || 1e-9, lb = len(b) || 1e-9
+  const raw = wrap(angle(b) - angle(a)), about = from.turn + from.spin * (t - from.to), turn = raw + 2 * Math.PI * Math.round((about - raw) / 2 / Math.PI)
+  // On a flight to the far side the way cuts a part of the corner and comes nearer to the star.
+  const dip = 0.4 * (1 - Math.cos(from.turn)) / 2, line = la + (lb - la) * part, r = line * (1 - dip * 4 * part * (1 - part))
+  // The angle follows a spiral: fast near the star, slow far out.
+  const w = Math.abs(lb / la - 1) < 0.01 ? part : Math.log(line / la) / Math.log(lb / la)
+  const at = angle(a) + turn * w, up = Math.asin(a[2] / la) * (1 - part) + Math.asin(b[2] / lb) * part
+  return [r * Math.cos(up) * Math.cos(at), r * Math.cos(up) * Math.sin(at), r * Math.sin(up)]
 }
 export function plan(s: State, dest: string, mode: Mode): Plan | null {
   if (dest === s.at && !s.flight) return null
-  const m = MODES[mode], from: From = { id: s.flight ? null : s.at, pos: s.pos, t: s.t }
+  const m = MODES[mode], start: From = { id: s.flight ? null : s.at, pos: s.pos, t: s.t, to: s.t, turn: 0, spin: 0 }
   let edge: Vec | undefined
   if (dest === EDGE) {
     const e = needleEdge(s.sys) * 1.01, d = len(s.pos) || 1
     if (d >= e) return null
     edge = mul(s.pos, e / d)
   } else if (BODIES[dest]?.sys !== s.sys) return null
-  const r = meet(s.sys, from, targetOf(s.sys, dest, edge, s.t), m.a, m.v)
+  const r = meet(s.sys, start, targetOf(s.sys, dest, edge, s.t), m.a, m.v), from = aim(s.sys, start, dest, edge, r.hours)
   let minSun = Infinity, maxSun = 0
   for (let k = 0; k <= 16; k++) { const h = r.hours * k / 16, d = len(wayPoint(s.sys, from, dest, edge, share(h, r.hours, r.ta), s.t + h)); minSun = Math.min(minSun, d); maxSun = Math.max(maxSun, d) }
   const end = len(wayPoint(s.sys, from, dest, edge, 1, s.t + r.hours))

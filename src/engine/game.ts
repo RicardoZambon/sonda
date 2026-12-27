@@ -9,7 +9,7 @@ import { len, lightAt, needleEdge, posAU, sub } from './orbits'
 import { between, pick, rand, seeded } from './rng'
 import type { Duty, FaultKind, Kind, Level, Mode, Module, Policy, Site, State, Task } from './types'
 
-export const VERSION = 1
+export const VERSION = 2
 const LAYOUT: [Kind, number, number][] = [
   ['drive', 2, 2], ['workshop', 3, 2], ['storage', 4, 2], ['quarters', 5, 2], ['common', 6, 2], ['bridge', 7, 2],
   ['battery', 3, 1], ['air', 4, 1], ['greenhouse', 5, 1], ['water', 6, 1], ['airlock', 4, 3], ['storage', 5, 3],
@@ -111,7 +111,7 @@ function resourceStep(s: State) {
     m.tend = Math.max(0, m.tend - 1.3)
     if (s.res.water <= 0) continue
     const wet = near(s, m).some((q) => q.k === 'water' && works(q)) ? 1.1 : 1, g = m.tend / 100 * eff(m)
-    change(s, 'food', 'greenhouse', 0.22 * g * wet); change(s, 'oxygen', 'greenhouse', 0.03 * g); change(s, 'water', 'greenhouse', -0.04)
+    change(s, 'food', 'greenhouse', 0.22 * g * wet); change(s, 'oxygen', 'greenhouse', 0.03 * g); change(s, 'water', 'greenhouse', s.res.food >= capacity(s).food * 0.98 ? -0.01 : -0.04) // With a full store the gardener keeps the plants small.
     s.co2 = clamp(s.co2 - 0.2 * g)
   }
   const eat = 0.075 * n * (s.policy.rations ? 0.7 : 1)
@@ -314,7 +314,7 @@ export function jump(s: State, to: string): Err {
   const e = jumpError(s, to); if (e) return e
   const ly = starDistance(s.sys, to), n = s.mods.find((m) => m.k === 'needle')!
   change(s, 'helium', 'needle', -needleHelium(ly)); n.charge = 0
-  s.flight = { kind: 'needle', dest: to, from: { id: null, pos: s.pos, t: s.t }, total: needleHours(ly), prog: 0, mode: 'normal', sys: s.sys, toSys: to, ta: 0, delay: 0 }
+  s.flight = { kind: 'needle', dest: to, from: { id: null, pos: s.pos, t: s.t, to: s.t, turn: 0, spin: 0 }, total: needleHours(ly), prog: 0, mode: 'normal', sys: s.sys, toSys: to, ta: 0, delay: 0 }
   s.at = null; s.mining = null; s.probes = []; s.drone = null; s.storm = null
   log(s, 'jump', { star: STAR[to].name }, 1)
   return null
