@@ -55,7 +55,8 @@ export function loadOf(s: State, m: Module, l = light(s)): number {
 export const ICE_KEPT = 40
 const iceKept = (s: State) => s.at && !s.flight && s.mining !== null && s.sites[s.at]?.[s.mining]?.k === 'ice' ? 0.3 : ICE_KEPT
 const refining = (s: State) => s.policy.refine && s.res.fuel < Math.min(s.policy.fuelGoal, capacity(s).fuel) - 0.2 && s.res.ice >= iceKept(s) && s.battery > batteryCap(s) * 0.4
-export function powerStep(s: State) {
+/** Decides what is on. With `flow` one hour of energy also moves. A command must not move energy, because no time passes. */
+export function powerStep(s: State, flow = true) {
   const l = light(s), live = paths(s).live, cap = batteryCap(s)
   let solar = 0, supply = 0
   for (const m of s.mods) { if (isOuter(m)) solar += solarOut(s, m, l); if (m.k === 'reactor' && live.has(m.id) && !m.fault && !m.build && !m.off) supply += REACTOR_KW * (0.5 + 0.5 * m.cond / 100) }
@@ -72,11 +73,12 @@ export function powerStep(s: State) {
     demand += kw
     if (kw <= left && !(low && SPEC[m.k].shed >= 7 && used + kw > supply)) { left -= kw; used += kw; m.on = true } else { m.on = false; short = true }
   }
+  s.power = { supply, demand, used, solar, short }
+  if (!flow) return
   let rest = supply - used
   const n = s.mods.find((m) => m.k === 'needle' && works(m))
   if (n && rest > 0 && n.charge < NEEDLE_KWH && s.battery > cap * 0.6) { const c = Math.min(rest, 60, NEEDLE_KWH - n.charge); n.charge += c; rest -= c }
   s.battery = clamp(s.battery + rest, 0, cap)
-  s.power = { supply, demand, used, solar, short }
 }
 
 /** Power that the ship would make at another amount of light. */
@@ -183,6 +185,7 @@ function stormStep(s: State) {
 }
 
 // --- Flight ----------------------------------------------------------------
+const COAST = 0.4
 function moveStep(s: State) {
   const f = s.flight
   if (!f) {
@@ -192,11 +195,12 @@ function moveStep(s: State) {
     return
   }
   if (f.kind === 'needle') { if (++f.prog >= f.total) arriveStar(s, f.toSys); return }
-  if (!s.mods.some((m) => m.k === 'drive' && works(m))) { f.delay = Math.max(f.delay, 1) }
+  // Without the drive the ship still coasts. It never stops for good in a dark place.
+  const push = s.mods.some((m) => m.k === 'drive' && works(m)) ? 1 : COAST
   if (f.delay > 0) { f.delay--; return }
   s.nav = Math.max(0, s.nav - 1.6)
   const before = s.pos
-  f.prog += 0.7 + 0.3 * Math.min(1, s.nav / 55)
+  f.prog += (0.7 + 0.3 * Math.min(1, s.nav / 55)) * push
   s.pos = shipPos(f, s.t); s.stats.km += len(sub(s.pos, before)) * 149597870.7
   if (f.prog >= f.total) arrive(s, f.dest)
 }
@@ -369,17 +373,18 @@ export function scrap(s: State, id: number): Err {
   change(s, 'metals', 'scrap', SPEC[m.k].metals * k); change(s, 'parts', 'scrap', SPEC[m.k].parts * k)
   const b = s.mods.find((q) => q.k === 'bridge')!.id
   for (const p of s.crew) { if (p.at === id) p.at = b; if (p.order?.mod === id) p.order = null; if (p.task.mod === id) p.task = { k: 'rest', mod: b, why: 'idle' } }
+  const cap = capacity(s); for (const r in cap) { const over = s.res[r as 'water'] - cap[r as 'water']; if (over > 0) change(s, r as 'water', 'scrap', -over) }
   log(s, 'scrapped', { mod: '@mod.' + m.k })
   return null
 }
-export function toggle(s: State, id: number) { const m = mod(s, id); if (m && !m.build) { m.off = !m.off; powerStep(s) } }
+export function toggle(s: State, id: number) { const m = mod(s, id); if (m && !m.build) { m.off = !m.off; powerStep(s, false) } }
 export function setDuty(s: State, id: number, d: Duty, v: number) { const p = s.crew.find((p) => p.id === id); if (p) p.duty[d] = ((v % 4) + 4) % 4 }
 export function order(s: State, id: number, t: Omit<Task, 'why'> | null): Err {
   const p = s.crew.find((p) => p.id === id && p.alive); if (!p) return 'noPlan'
   if (p.critical) return 'tooSick'
   p.order = t && { ...t, why: 'order' }; return null
 }
-export function setPolicy(s: State, p: Partial<Policy>) { Object.assign(s.policy, p); powerStep(s) }
+export function setPolicy(s: State, p: Partial<Policy>) { Object.assign(s.policy, p); powerStep(s, false) }
 export function callError(s: State): Err { return s.sys !== 'sol' || s.flight?.kind === 'needle' ? 'tooFarHome' : s.battery < 60 ? 'noPower' : s.t - s.lastCall < 7 * 24 && s.lastCall > 0 ? 'tooSoon' : null }
 export function callHome(s: State): Err {
   const e = callError(s); if (e) return e

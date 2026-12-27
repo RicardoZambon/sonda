@@ -52,14 +52,16 @@ Moons move on circles. After five years most are within 1.1°. The worst are Mim
 
 ## Corrections
 
-The archive gives wrong distances for Lalande 21185, Luyten's star and Struve 2398 B. The game uses the Hipparcos values from HYG there.
+The archive gives wrong distances for Lalande 21185 and Luyten's star. The game uses the Hipparcos values from HYG there.
+The two stars of Alpha Centauri, and of 61 Cygni, share one distance. Separate measured distances would pull them too far apart.
+Proxima d has the year 2022, when it was announced. HD 219134 d and f have a radius estimated from the mass, because the archive value is only a lower limit.
 HYG gives visual brightness. The game uses total light, from the archive or from rounded published values.
 
 ## Simplifications
 
 - Each exoplanet has its real distance and period, but its place on the orbit is invented. Its orbit is a circle.
 - Stars do not move during the game.
-- The ice field at each star is invented, so that no star is a dead end.
+- The ice field at each star is invented, so that no star is a dead end. It holds enough helium for the way out.
 - Bodies on the ship view have invented surface marks.
 
 ## Download again

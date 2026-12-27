@@ -43,7 +43,8 @@ function frame(now: number) {
   debt += dt * RATE[ui.speed]
   const t0 = performance.now()
   while (debt >= 1) {
-    debt--; tick(S)
+    const won = S.won; debt--; tick(S)
+    if (S.won !== won) { stop('goal:world'); break }
     if (S.pause) { stop(S.pause); break }
     if (performance.now() - t0 > 14) { debt = Math.min(debt, 2); break }
   }

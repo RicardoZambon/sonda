@@ -18,21 +18,27 @@ const LIST = {
   altair: ['Altair', 'Gl 768', null, 10.6, 1.8, 'A7 V'], hd20794: ['82 Eridani', null, 'HD 20794'], gl581: ['Gliese 581', null, 'GJ 581'], hd219134: ['HD 219134', null, 'HD 219134'],
 }
 const eps = 23.4392911 * Math.PI / 180
+// Both stars of a pair get one distance. Two separate measured distances would pull them apart.
+const PAIR = { acen_b: 'Gl 559A', cyg61b: 'Gl 820A' }
+// Small corrections to the archive table. Radius null means: estimate it from the mass.
+const FIX = { 'Proxima Cen d': { year: 2022 }, 'HD 219134 b': { tr: true }, 'HD 219134 c': { tr: true }, 'HD 219134 d': { rad: null }, 'HD 219134 f': { rad: null } }
+// Mass to radius after Chen and Kipping 2017, rounded.
+const guess = (m) => Number((m < 2.04 ? 1.008 * m ** 0.279 : 0.808 * m ** 0.589).toFixed(2))
 const out = [], notes = []
 for (const [id, [name, gl, host, lum, mass, type]] of Object.entries(LIST)) {
   const h = gl && near.find((s) => s.gl === gl), ps = host ? planets.filter((p) => p.host === host) : []
   if (gl && !h) throw new Error('no star ' + gl)
   if (host && !ps.length) throw new Error('no host ' + host)
-  let pc = ps[0]?.pc ?? h.pc, src = ps[0] ? 'nea' : 'hyg'
+  let pc = PAIR[id] ? near.find((s) => s.gl === PAIR[id]).pc : ps[0]?.pc ?? h.pc, src = ps[0] ? 'nea' : 'hyg'
   // The archive table holds a few wrong distances. The Hipparcos distance in HYG wins for these.
   if (ps[0] && h && ps[0].pc / h.pc > 1.2) { notes.push(`${name}: archive ${pc} pc, HYG ${h.pc} pc, used HYG`); pc = h.pc; src = 'hyg' }
   const ra = (ps[0]?.ra ?? h.ra) * Math.PI / 180, dec = (ps[0]?.dec ?? h.dec) * Math.PI / 180, d = pc * PC
   const x = d * Math.cos(dec) * Math.cos(ra), y = d * Math.cos(dec) * Math.sin(ra), z = d * Math.sin(dec)
-  const r = (v) => Number(v.toFixed(3))
+  const r = (v) => Number(v.toFixed(5))
   out.push({
-    id, name, type: type ?? ps[0].type, mass: mass ?? ps[0].mass, lum: lum ?? ps[0].lum, mag: h?.mag ?? ps[0].mag, ly: r(d), src,
+    id, name, type: type ?? ps[0].type, mass: mass ?? ps[0].mass, lum: lum ?? ps[0].lum, mag: h?.mag ?? ps[0].mag, ly: Number(d.toFixed(3)), src,
     p: [r(x), r(y * Math.cos(eps) + z * Math.sin(eps)), r(-y * Math.sin(eps) + z * Math.cos(eps))],
-    planets: ps.map((p) => ({ n: p.name.split(' ').pop(), a: p.a, per: p.per ?? Number((365.25 * Math.sqrt(p.a ** 3 / p.mass)).toFixed(2)), rad: p.rad, m: p.m, min: p.mprov === 'Msini', tr: p.how === 'Transit', year: p.year }))
+    planets: ps.map((p) => ({ n: p.name.split(' ').pop(), a: p.a, per: p.per ?? Number((365.25 * Math.sqrt(p.a ** 3 / p.mass)).toFixed(2)), rad: p.rad, m: p.m, min: p.mprov === 'Msini', tr: p.how === 'Transit', year: p.year, ...FIX[p.name] })).map((p) => ({ ...p, rad: p.rad ?? guess(p.m) }))
       .filter((p) => p.a).sort((a, b) => a.a - b.a),
   })
 }

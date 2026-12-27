@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { bodiesOf, BODIES, STAR, STARS } from '../../engine/bodies'
+import { bodiesOf, BODIES, landingCost, STAR, STARS } from '../../engine/bodies'
 import { alive, daysLeft } from '../../engine/core'
 import { EDGE, needleHelium, needleHours, plan, starDistance } from '../../engine/flight'
 import { ambient, demandAt, depart, jump, jumpError, launchProbe, MINE_CERT, PROBE, probeTime, setMining, siteRange, sitesOf, supplyAt } from '../../engine/game'
@@ -22,12 +22,15 @@ const plans = computed(() => { void ui.v; const s = game(); if (!ui.body || s.fl
 const chosen = computed(() => plans.value.find((p) => p.mode === mode.value) ?? plans.value[1] ?? null)
 /** Inside a stitch there is no light. After it a long way to the first world follows, so the check asks for a reserve. */
 const dark = computed(() => { void ui.v; const s = game(), d = star.value ? needleHours(starDistance(s.sys, star.value.id)) / 24 + 200 : 0; return { a: supplyAt(s, 0), b: demandAt(s, 0), bad: lacking(s, d) } })
-const lacking = (s: State, d: number) => { const bad: string[] = [], water = daysLeft(s, 'water') * (1 + s.res.ice * 100 / Math.max(1, s.res.water)); if (water < d * 1.1) bad.push(t('res.water')); if (daysLeft(s, 'food') < d * 1.1) bad.push(t('res.food')); if (daysLeft(s, 'oxygen') < d) bad.push(t('res.oxygen')); return bad }
+const waterDays = (s: State) => daysLeft(s, 'water') * (1 + s.res.ice * 100 / Math.max(1, s.res.water))
+const lacking = (s: State, d: number) => { const bad: string[] = [], water = waterDays(s); if (water < d * 1.1) bad.push(t('res.water')); if (daysLeft(s, 'food') < d * 1.1) bad.push(t('res.food')); if (daysLeft(s, 'oxygen') < d) bad.push(t('res.oxygen')); return bad }
 const forecast = computed(() => {
   const s = game(), p = chosen.value; if (!p) return null
   const d = p.hours / 24, n = alive(s).length
   const bad = lacking(s, d)
-  return { bad, a: supplyAt(s, p.light), b: demandAt(s, p.light), n }
+  // A place without ice is a trap when the water does not last for the way onward.
+  const after = waterDays(s) - d, dry = after < 300 && !(body.value && sitesOf(s, body.value.id).some((x) => x.k === 'ice' && x.left > 10)) ? Math.max(0, Math.floor(after)) : null
+  return { bad, dry, a: supplyAt(s, p.light), b: demandAt(s, p.light), n }
 })
 const sites = computed(() => { void ui.v; const s = game(); return body.value ? sitesOf(s, body.value.id).map((x, i) => ({ ...x, i, range: siteRange(s, body.value!.id, i), mark: body.value!.sites[i].mark })) : [] })
 const probe = computed(() => { void ui.v; return game().probes.find((p) => p.target === ui.body) })
@@ -76,7 +79,7 @@ const lightText = (l: number) => short(l * 100) + '%'
   <section v-else-if="ui.body" class="pad">
     <button class="back" @click="ui.body = null">{{ t('back') }}</button>
     <h2 v-if="body">{{ bodyName(body.id) }} <Mark :k="body.mark" /></h2>
-    <h2 v-else>{{ t('edge') }}</h2>
+    <h2 v-else>{{ upper(t('edge')) }}</h2>
     <p v-if="ui.body === game().at" class="here"><Icon n="check" />{{ t('hereNow') }}</p>
     <p v-if="!body">{{ t('edgeAbout') }}</p>
     <p v-if="body && ambient({ ...game(), at: body.id, flight: null }) > 0.5" class="warn"><Icon n="radiation" />{{ t('radWarn', { n: num(body.rad, 1) }) }} {{ t('radAbout') }}</p>
@@ -87,6 +90,7 @@ const lightText = (l: number) => short(l * 100) + '%'
       <template v-if="chosen && forecast">
         <ul class="check">
           <li :class="forecast.bad.length ? 'bad' : 'good'"><Icon :n="forecast.bad.length ? 'alert' : 'check'" />{{ forecast.bad.length ? t('supBad', { list: names(forecast.bad) }) : t('supOk') }}</li>
+          <li v-if="forecast.dry !== null" class="bad"><Icon n="water" />{{ t('dryThere', { n: forecast.dry }) }}</li>
           <li :class="forecast.a < forecast.b ? 'bad' : 'good'"><Icon n="energy" />{{ t('powerThere', { a: Math.round(forecast.a), b: Math.round(forecast.b) }) }}. {{ t('lightThere') }}: {{ lightText(chosen.light) }}. <template v-if="forecast.a < forecast.b">{{ t('powerThereBad') }}</template></li>
           <li v-if="STAR[game().sys].lum / chosen.minSun ** 2 > 4 && chosen.minSun < len(game().pos) * 0.8" class="bad"><Icon n="sun" />{{ t('nearSun', { n: num(chosen.minSun, 2) }) }}</li>
         </ul>
@@ -102,7 +106,7 @@ const lightText = (l: number) => short(l * 100) + '%'
           <button v-if="ui.body === game().at && x.left > 0" :class="{ on: game().mining === x.i }" :disabled="x.cert < MINE_CERT" @click="dig(x.i)">{{ t(game().mining === x.i ? 'stop' : 'mine') }}</button></li>
       </ul>
       <p v-if="ui.body === game().at && sites.some((x) => x.cert < MINE_CERT)" class="dim">{{ t('err.needProbe') }}</p>
-      <p v-if="(body.g ?? 0) > 0.3 && body.kind === 'rock' && sites.length" class="dim">{{ t('heavy') }}</p>
+      <p v-if="sites.some((x) => landingCost(body!.id, x.k))" class="dim">{{ t('heavy') }}</p>
       <p v-if="probe" class="here"><Icon n="probes" />{{ t('probeOn', { n: span(probe.t1 - game().t) }) }}</p>
       <template v-else-if="sites.length && body.id !== 'earth'"><button :disabled="!!probeErr || game().flight?.kind === 'needle'" @click="send"><Icon n="probes" />{{ t('sendProbe', { n: Math.max(1, Math.ceil(probeTime(game(), body.id) / 24)) }) }}<small>{{ PROBE.parts }} {{ t('res.parts').toLowerCase() }}, {{ PROBE.fuel }} {{ t('fuelCost') }}</small></button><p v-if="probeErr" class="dim">{{ t('err.' + probeErr) }}</p></template>
       <h3>{{ t('fact') }}</h3>

@@ -45,7 +45,7 @@ const ROWS: Row[] = [
   ['ceres', null, 'dwarf', 'Ceres', 'Ceres', 469.7, 0.029, 2.768, 1681.6, 'belt', '#9b9690', [S('ice', 'known', 220, 420, 1.3), S('metals', 'estimated', 40, 90, 0.6)]],
   ['pallas', null, 'asteroid', 'Palas', 'Pallas', 256, 0.021, 2.772, 1686, 'belt', '#a7a5a8', [S('metals', 'estimated', 90, 180, 0.9), S('ice', 'estimated', 20, 60, 0.5)]],
   ['hygiea', null, 'asteroid', 'Hígia', 'Hygiea', 217, 0.014, 3.14, 2034, 'belt', '#88827d', [S('ice', 'estimated', 80, 170, 0.9), S('metals', 'estimated', 40, 90, 0.6)]],
-  ['psyche', null, 'asteroid', 'Psique', 'Psyche', 111, 0.015, 2.923, 1825, 'belt', '#b7a69a', [S('metals', 'known', 320, 600, 1.8)]],
+  ['psyche', null, 'asteroid', 'Psique', 'Psyche', 111, 0.015, 2.923, 1825, 'belt', '#b7a69a', [S('metals', 'estimated', 320, 600, 1.8)]],
   ['jupiter', null, 'gas', 'Júpiter', 'Jupiter', 69911, 2.53, 5.2029, 4332.6, 'jupiter', '#dcb48c', [S('fuel', 'known', 150, 300, 1.2), S('helium', 'known', 3, 7, 0.3)], 6],
   ['io', 'jupiter', 'moon', 'Io', 'Io', 1821.6, 0.183, 0.00282, 1.76914, 'jupiter', '#e9d66b', [S('metals', 'estimated', 120, 240, 1.1)], 15],
   ['europa', 'jupiter', 'moon', 'Europa', 'Europa', 1560.8, 0.134, 0.00449, 3.55118, 'jupiter', '#d8cbb4', [S('ice', 'known', 400, 700, 1.7)], 2.2],
@@ -56,7 +56,7 @@ const ROWS: Row[] = [
   ['enceladus', 'saturn', 'moon', 'Encélado', 'Enceladus', 252.1, 0.0115, 0.00159, 1.370218, 'saturn', '#e9f1f4', [S('ice', 'known', 400, 700, 1.8)]],
   ['tethys', 'saturn', 'moon', 'Tétis', 'Tethys', 531.1, 0.0149, 0.00197, 1.887802, 'saturn', '#d3d0c9', [S('ice', 'known', 200, 380, 1.2)]],
   ['dione', 'saturn', 'moon', 'Dione', 'Dione', 561.4, 0.0237, 0.00252, 2.736915, 'saturn', '#c4c1bb', [S('ice', 'known', 180, 340, 1.1)]],
-  ['rhea', 'saturn', 'moon', 'Reia', 'Rhea', 763.8, 0.0269, 0.00352, 4.5175, 'saturn', '#bcb7ae', [S('ice', 'known', 200, 360, 1.1), S('metals', 'invented', 15, 40, 0.4)]],
+  ['rhea', 'saturn', 'moon', 'Reia', 'Rhea', 763.8, 0.0269, 0.00352, 4.5175, 'saturn', '#bcb7ae', [S('ice', 'estimated', 200, 360, 1.1), S('metals', 'invented', 15, 40, 0.4)]],
   ['titan', 'saturn', 'moon', 'Titã', 'Titan', 2574.7, 0.138, 0.00817, 15.945421, 'saturn', '#e2a951', [S('fuel', 'known', 320, 600, 1.7), S('ice', 'known', 120, 240, 0.9)]],
   ['iapetus', 'saturn', 'moon', 'Jápeto', 'Iapetus', 734.5, 0.0228, 0.0238, 79.33018, 'saturn', '#8d8071', [S('ice', 'known', 180, 320, 1), S('metals', 'invented', 20, 50, 0.4)]],
   ['uranus', null, 'icegiant', 'Urano', 'Uranus', 25362, 0.886, 19.189, 30685, 'uranus', '#a9dbe0', [S('fuel', 'known', 200, 380, 1.3), S('helium', 'estimated', 24, 44, 0.8)]],
@@ -69,11 +69,11 @@ const ROWS: Row[] = [
   ['triton', 'neptune', 'moon', 'Tritão', 'Triton', 1353.4, 0.0795, 0.00237, -5.876854, 'neptune', '#d9c6bd', [S('ice', 'known', 260, 460, 1.2), S('metals', 'invented', 30, 80, 0.5)]],
   ['pluto', null, 'dwarf', 'Plutão', 'Pluto', 1188.3, 0.063, 39.5, 90560, 'edge', '#d9b99b', [S('ice', 'known', 240, 420, 1.2), S('metals', 'invented', 20, 60, 0.4)]],
   ['charon', 'pluto', 'moon', 'Caronte', 'Charon', 606, 0.0294, 0.000131, 6.3872, 'edge', '#a39c96', [S('ice', 'known', 180, 320, 1)]],
-  ['arrokoth', null, 'asteroid', 'Arrokoth', 'Arrokoth', 9.1, 0.0002, 44.5, 108000, 'edge', '#b3654b', [S('ice', 'known', 60, 120, 0.8), S('fuel', 'known', 20, 60, 0.6)]],
+  ['arrokoth', null, 'asteroid', 'Arrokoth', 'Arrokoth', 9.1, 0.0002, 44.5, 108000, 'edge', '#b3654b', [S('ice', 'estimated', 60, 120, 0.8), S('fuel', 'estimated', 20, 60, 0.6)]],
   ['quaoar', null, 'dwarf', 'Quaoar', 'Quaoar', 545, 0.03, 43.2, 105000, 'edge', '#a5705a', [S('ice', 'known', 140, 260, 1)]],
-  ['haumea', null, 'dwarf', 'Haumea', 'Haumea', 780, 0.024, 43.1, 103000, 'edge', '#d9dcde', [S('ice', 'known', 260, 420, 1.2)]],
-  ['makemake', null, 'dwarf', 'Makemake', 'Makemake', 715, 0.04, 45.4, 112000, 'edge', '#c98d6e', [S('ice', 'known', 180, 320, 1), S('fuel', 'known', 60, 140, 0.9)]],
-  ['eris', null, 'dwarf', 'Éris', 'Eris', 1163, 0.084, 67.9, 204000, 'edge', '#e2e2e6', [S('ice', 'known', 200, 360, 1.1), S('metals', 'invented', 30, 70, 0.5)]],
+  ['haumea', null, 'dwarf', 'Haumea', 'Haumea', 780, 0.045, 43.1, 103000, 'edge', '#d9dcde', [S('ice', 'known', 260, 420, 1.2)]],
+  ['makemake', null, 'dwarf', 'Makemake', 'Makemake', 715, 0.04, 45.4, 112000, 'edge', '#c98d6e', [S('ice', 'estimated', 180, 320, 1), S('fuel', 'known', 60, 140, 0.9)]],
+  ['eris', null, 'dwarf', 'Éris', 'Eris', 1163, 0.084, 67.9, 204000, 'edge', '#e2e2e6', [S('ice', 'estimated', 200, 360, 1.1), S('metals', 'invented', 30, 70, 0.5)]],
   ['sedna', null, 'dwarf', 'Sedna', 'Sedna', 498, 0.03, 510, 4200000, 'edge', '#c2563c', [S('ice', 'estimated', 180, 300, 1)]],
   ['chiron', null, 'comet', 'Quíron', 'Chiron', 105, 0.004, 13.7, 18500, 'saturn', '#8f8d8a', [S('ice', 'known', 120, 220, 1), S('fuel', 'estimated', 20, 50, 0.5)]],
   ['halley', null, 'comet', 'Halley', 'Halley', 5.5, 0.0001, 17.8, 27500, 'edge', '#8c8f96', [S('ice', 'known', 80, 160, 1), S('fuel', 'estimated', 10, 30, 0.4)]],
@@ -99,13 +99,15 @@ for (const st of STARS.slice(1)) {
       star: { min: p.min, tr: p.tr, m: p.m, rad: p.rad, year: p.year }, mark: 'known',
     }
   }
-  // One invented ice field for each star, so that no visit is a dead end.
+  // One invented ice field for each star, so that no visit is a dead end. Its helium pays for the longest jump.
   const last = st.planets.at(-1)?.a ?? 0, a = Math.max(Math.sqrt(st.lum) * 3.2, last * 1.6, 0.25)
   BODIES[`${st.id}/x`] = {
     id: `${st.id}/x`, sys: st.id, parent: null, kind: 'field', name: [`Campo de gelo de ${st.name}`, `${st.name} ice field`], r: 40, g: 0.001, a, per: 365.25 * Math.sqrt(a ** 3 / st.mass),
-    sites: [S('ice', 'invented', 160, 300, 1.1), S('metals', 'invented', 50, 120, 0.7), S('helium', 'invented', 6, 12, 0.4)], rad: 0, group: st.id, color: '#9fb0c8', mark: 'invented',
+    sites: [S('ice', 'invented', 160, 300, 1.1), S('metals', 'invented', 50, 120, 0.7), S('helium', 'invented', 13, 22, 0.4)], rad: 0, group: st.id, color: '#9fb0c8', mark: 'invented',
   }
 }
+/** Above 0.3 g every trip down burns fuel, unless the crew goes there for fuel. */
+export const landingCost = (id: string, res: string) => (BODIES[id].g ?? 0.3) > 0.3 && res !== 'fuel'
 export const bodiesOf = (sys: string) => Object.values(BODIES).filter((b) => b.sys === sys)
 export const EPH = eph as unknown as { epoch: number; moons: Record<string, { r: number[]; v: number[] }>; small: Record<string, { e: number; i: number; node: number; peri: number; M: number; a: number; n: number }> }
 /** Dose in the hull without shielding, mSv per hour. */

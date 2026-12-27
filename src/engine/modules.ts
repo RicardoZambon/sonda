@@ -30,7 +30,7 @@ export const SPEC: Record<Kind, Spec> = {
 }
 export const TECH = { probe2: 70, solar2: 100, water2: 130 }
 export const SOLAR_KW = 12, SOLAR_MAX = 26, REACTOR_KW = 34, BATTERY_KWH = 420, BEDS = 5
-export const NEEDLE_KWH = 2400, NEEDLE_LY = 9, NEEDLE_DAYS = 12
+export const NEEDLE_KWH = 2400, NEEDLE_LY = 10, NEEDLE_DAYS = 12
 
 export const at = (s: State, x: number, y: number) => s.mods.find((m) => m.x === x && m.y === y)
 export const mod = (s: State, id: number) => s.mods.find((m) => m.id === id)

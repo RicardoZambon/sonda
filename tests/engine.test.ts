@@ -7,6 +7,7 @@ import { needleHelium, plan, starDistance } from '../src/engine/flight'
 import * as G from '../src/engine/game'
 import { NEEDLE_KWH, NEEDLE_LY, paths, SPEC, walk } from '../src/engine/modules'
 import { lightAt } from '../src/engine/orbits'
+import { BODIES, STARS } from '../src/engine/bodies'
 import type { Kind, State } from '../src/engine/types'
 
 const run = (s: State, h: number) => { for (let i = 0; i < h && !s.over; i++) { if (s.event) answer(s, EVENT[s.event.id].choices.find((c) => canChoose(s, c.k))!.k); s.pause = null; G.tick(s) } return s }
@@ -152,4 +153,31 @@ describe('events and saves', () => {
     const a = run(G.newGame(9), 24 * 3); G.depart(a, 'mars', 'normal'); run(a, 24 * 30); const b = G.load(G.save(a))!; expect(b).toEqual(a); run(a, 24 * 60); run(b, 24 * 60); expect(G.save(b)).toBe(G.save(a))
   })
   it('refuses a broken file', () => { expect(G.load('{')).toBeNull(); expect(G.load('{"v":1}')).toBeNull(); expect(G.load('null')).toBeNull() })
+})
+describe('found in review', () => {
+  it('commands move no energy', () => {
+    const s = run(quiet(), 5), b = s.battery; for (let i = 0; i < 50; i++) { G.setPolicy(s, {}); G.toggle(s, first(s, 'workshop').id) } expect(s.battery).toBe(b)
+  })
+  it('a dark ship still arrives', () => {
+    const s = run(quiet(), 5); G.depart(s, 'mars', 'normal')
+    for (let h = 0; h < 24 * 500 && !s.at; h++) { s.battery = 0; for (const m of s.mods) if (m.k === 'solar') m.off = true; for (const p of s.crew) { p.health = 100; p.conds = []; p.critical = 0 } s.co2 = 0; s.res.food = s.res.water = s.res.oxygen = 200; run(s, 1); if (h === 200) expect(alerts(s).some((a) => a.k === 'drift')).toBe(true) }
+    expect(s.at).toBe('mars')
+  })
+  it('people sleep during a long shelter order', () => {
+    const s = run(quiet(), 5); G.setShelter(s, true); run(s, 24 * 12); expect(Math.max(...s.crew.map((p) => p.fatigue))).toBeLessThan(95)
+  })
+  it('birthdays keep their date', () => {
+    const s = quiet(), days: Record<number, number[]> = {}; s.nextEvent = 1e9
+    for (let h = 0; h < 24 * 1500 && !s.over; h++) { s.res.food = 500; if (s.event?.id === 'birthday') (days[s.event.who[0]] ??= []).push(Math.floor((s.t / 24) % 365.25)); run(s, 1) }
+    expect(Object.keys(days).length).toBeGreaterThan(0); for (const d of Object.values(days)) expect(new Set(d).size).toBe(1)
+  })
+  it('stock fits the ship after a store is taken apart', () => {
+    const s = quiet(); s.res.water = G.capacity(s).water; const m = s.mods.find((m) => m.k === 'storage' && !G.scrapError(s, m.id))!; G.scrap(s, m.id); expect(s.res.water).toBeLessThanOrEqual(G.capacity(s).water)
+  })
+  it('offers help only when help can come', () => { const s = quiet(); s.sys = 'proxima'; s.res.food = 0; expect(alerts(s).some((a) => a.act === 'help' || a.act === 'call')).toBe(false) })
+  it('each star can be reached, and its ice field pays for the way out', () => {
+    const seen = new Set(['sol']); for (let n = 0; n < seen.size + 1; n++) for (const a of [...seen]) for (const b of STARS) if (starDistance(a, b.id) <= NEEDLE_LY) seen.add(b.id)
+    expect(STARS.filter((x) => !seen.has(x.id)).map((x) => x.id)).toEqual([])
+    for (const x of STARS.slice(1)) { const min = Math.min(...STARS.filter((y) => y.id !== x.id).map((y) => needleHelium(starDistance(x.id, y.id)))); expect(BODIES[x.id + '/x'].sites.find((q) => q.k === 'helium')!.lo).toBeGreaterThanOrEqual(min) }
+  })
 })

@@ -1,5 +1,5 @@
 import { BODIES } from './bodies'
-import { alive, bond, chance, change, hurt, log, tie, who, worst, halt } from './core'
+import { alive, bond, chance, change, hurt, log, tie, who, worst, halt, hour } from './core'
 import { bedOf, hasTech, makePerson, POOL_SIZE } from './crew'
 import { BEDS, count, has, mod, ready } from './modules'
 import { between, pick, rand } from './rng'
@@ -59,7 +59,7 @@ export const EVENTS: EventSpec[] = [
     { k: 'talk', can: (s, e) => !!best(s, 'medicine', e.who), run: (s, e) => { const m = best(s, 'medicine', e.who)!; const ok = chance(s, 0.45 + m.skills.medicine * 0.06); bond(s, e.who[0], e.who[1], ok ? 40 : -4); if (ok) for (const i of e.who) s.crew.find((p) => p.id === i)!.boost += 6; e.who.push(m.id); return ok ? 'good' : 'bad' } },
     { k: 'leave', run: (s, e) => { bond(s, e.who[0], e.who[1], -10); all(s, -3); return 'ok' } },
   ] },
-  { id: 'birthday', w: 2, gap: 170, when: ANY, choices: [
+  { id: 'birthday', w: 0, gap: 170, when: ANY, choices: [
     { k: 'party', can: (s) => s.res.food >= 12, run: (s, e) => { change(s, 'food', 'event', -10); s.gather = 4; s.lastEvening = s.t; P0(s, e).boost += 10; all(s, 5); return 'ok' } },
     { k: 'gift', can: (s) => s.res.parts >= 1, run: (s, e) => { change(s, 'parts', 'event', -1); P0(s, e).boost += 9; return 'ok' } },
     { k: 'later', run: (s, e) => { P0(s, e).boost -= 6; return 'ok' } },
@@ -153,7 +153,13 @@ export function answer(s: State, k: string): { k: string; p: P } | null {
   log(s, r.k, r.p, 1)
   return r
 }
+/** Everyone has one fixed day in the year of Earth. */
+export const birthday = (p: Person) => [...p.name].reduce((n, c) => n + c.charCodeAt(0) * 37, p.look * 61) % 365
 export function eventStep(s: State, freq: number) {
+  if (!s.event && hour(s) === 9 && (s.seen.birthday === undefined || s.t - s.seen.birthday > 170 * 24)) {
+    const p = alive(s).find((p) => birthday(p) === Math.floor((s.t / 24) % 365.25))
+    if (p) { s.event = { id: 'birthday', t: s.t, who: [p.id] }; s.seen.birthday = s.t; halt(s, 'event'); return }
+  }
   if (s.event || s.t < s.nextEvent) return
   s.nextEvent = s.t + Math.round(between(s, 16, 40) * 24 / freq)
   const list: [EventSpec, Partial<GameEvent>][] = []

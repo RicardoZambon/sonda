@@ -1,4 +1,4 @@
-import { BODIES } from './bodies'
+import { landingCost } from './bodies'
 import { alive, bond, chance, change, clamp, halt, hour, hurt, LEVEL, log, tie, who, worst } from './core'
 import { BEDS, count, has, isOuter, mod, near, paths, ready, SPEC, TECH, walk, works } from './modules'
 import { between, rand } from './rng'
@@ -53,7 +53,7 @@ export function openTasks(s: State): Open[] {
   for (const l of lab) o.push({ k: 'study', duty: 'study', urg: 12, cap: 2, mod: l.id })
   if (s.mining != null && s.at && !s.flight && canGoOut(s)) {
     const site = s.sites[s.at]?.[s.mining]
-    if (site && site.left > 0 && s.res[site.k] < capacity(s)[site.k] - 0.5) o.push({ k: 'mine', duty: 'outside', urg: 40, cap: 3, site: s.mining, mod: ready(s, 'airlock')[0].id })
+    if (site && site.left > 0 && !(s.res.fuel < 0.04 && landingCost(s.at!, site.k)) && s.res[site.k] < capacity(s)[site.k] - 0.5) o.push({ k: 'mine', duty: 'outside', urg: 40, cap: 3, site: s.mining, mod: ready(s, 'airlock')[0].id })
   }
   return o
 }
@@ -70,7 +70,7 @@ export const shelterMod = (s: State, p: Person) => reach(s, p, s.mods.filter((m)
 export function shield(s: State, p: Person): number {
   const m = mod(s, p.at)
   if (!m || p.outside) return 3
-  if (m.k === 'storage') return p.task.k === 'shelter' ? 0.12 : 0.2
+  if (m.k === 'storage') return p.task.k === 'shelter' || (s.shelter && p.task.k === 'sleep') ? 0.12 : 0.2
   const n = near(s, m).filter((q) => !isOuter(q) && !q.build), stores = n.filter((q) => q.k === 'storage').length
   return Math.max(0.25, 1 - 0.35 * stores - 0.06 * n.length)
 }
@@ -115,7 +115,7 @@ function choose(s: State, p: Person, open: Open[], used: Map<Open, number>): Tas
     if (r.k === 'rest' || r.k === 'sleep') { if (p.fatigue > 6) return { ...go('sleep', bedOf(s, p), 'order') }; p.order = null }
     else {
       const o = open.find((o) => o.k === r.k && (r.mod === undefined || o.mod === r.mod) && (r.who === undefined || o.who === r.who) && (r.site === undefined || o.site === r.site))
-        ?? (r.k === 'maintain' && r.mod !== undefined && !mod(s, r.mod)?.fault && (mod(s, r.mod)?.cond ?? 100) < 97 && !mod(s, r.mod)?.build ? { k: 'maintain' as const, duty: 'repair' as const, urg: 50, cap: 2, mod: r.mod } : undefined)
+        ?? (r.k === 'maintain' && r.mod !== undefined && !mod(s, r.mod)?.fault && (mod(s, r.mod)?.cond ?? 100) < 97 && !mod(s, r.mod)?.build && (canGoOut(s) || !mod(s, r.mod) || !isOuter(mod(s, r.mod)!)) ? { k: 'maintain' as const, duty: 'repair' as const, urg: 50, cap: 2, mod: r.mod } : undefined)
         ?? (r.k === 'tend' && r.mod !== undefined && (mod(s, r.mod)?.tend ?? 100) < 98 ? { k: 'tend' as const, duty: 'grow' as const, urg: 50, cap: 2, mod: r.mod } : undefined)
       if (o && walk(s, p.at, place(s, o)) < 99) return take(o, 'order')
       p.order = null
@@ -127,7 +127,8 @@ function choose(s: State, p: Person, open: Open[], used: Map<Open, number>): Tas
     const o = best(danger, (o) => (p.asleep || h >= 16) && (used.get(o) ?? 0) > 0 ? -1 : p.duty[o.duty] * 28 + 10)
     if (o) return take(o, p.duty[o.duty] >= 2 ? 'danger' : 'help')
   }
-  if (s.shelter) return go('shelter', shelterMod(s, p), 'ship')
+  // Tired people sleep on the floor of the shelter.
+  if (s.shelter) return go(tired ? 'sleep' : 'shelter', shelterMod(s, p), 'ship')
   if (tired) return go('sleep', bedOf(s, p), 'need')
   if (s.gather > 0) return go('gather', rest(), 'ship')
   if (hour(s) === 19 || h === 0) return go('meal', rest(), 'need')
@@ -188,9 +189,8 @@ function work(s: State, p: Person, t: Task) {
     case 'pilot': s.nav = Math.min(100, s.nav + 13 * use('pilot')); return
     case 'study': s.knowledge += 0.014 * use('science'); return
     case 'mine': {
-      const site = s.at && t.site !== undefined ? s.sites[s.at]?.[t.site] : undefined; if (!site || !s.at) return
-      const heavy = (BODIES[s.at].g ?? 0.3) > 0.3
-      if (heavy && site.k !== 'fuel' && change(s, 'fuel', 'landing', -0.04) === 0) return
+      const site = s.at && t.site !== undefined ? s.sites[s.at]?.[t.site] : undefined; if (!site || !s.at || site.left <= 0) return
+      if (landingCost(s.at, site.k) && change(s, 'fuel', 'landing', -0.04) === 0) return
       const got = change(s, site.k, 'mine', Math.min(site.left, 0.42 * use('eva') * site.rich * (site.k === 'helium' ? 0.35 : 1)))
       site.left -= got; s.stats.mined += got; p.outside = true
       if (site.left <= 0.05) { site.left = 0; log(s, 'siteEmpty', { res: '@res.' + site.k, body: '@body.' + s.at }, 2); halt(s, 'siteEmpty') }

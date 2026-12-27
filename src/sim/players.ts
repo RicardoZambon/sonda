@@ -11,10 +11,10 @@ import { rand } from '../engine/rng'
 export type Style = 'careful' | 'greedy' | 'careless' | 'idle'
 export interface Player { style: Style; layout: 'near' | 'spread' | 'random'; route: string[]; mode: Mode; rng: number; leg: number; arrived: number; calledHelp: number }
 export const ROUTES: Record<string, string[]> = {
-  classic: ['moon', 'mars', 'psyche', 'ceres', 'callisto', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x'],
-  belt: ['moon', 'vesta', 'ceres', 'ganymede', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x'],
-  sunward: ['moon', 'mercury', 'mars', 'psyche', 'callisto', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x'],
-  rush: ['moon', 'callisto', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x'],
+  classic: ['moon', 'mars', 'psyche', 'ceres', 'callisto', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
+  belt: ['moon', 'vesta', 'ceres', 'ganymede', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
+  sunward: ['moon', 'mercury', 'mars', 'psyche', 'callisto', 'titan', 'saturn', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
+  rush: ['moon', 'callisto', 'saturn', 'titan', 'edge', 'proxima', 'proxima/b', 'proxima/x', 'edge', 'barnard', 'barnard/x', 'barnard/e'],
   ice: ['moon', 'mars', 'ceres', 'europa', 'callisto', 'enceladus', 'saturn', 'uranus', 'edge', 'barnard', 'barnard/e', 'barnard/x'],
 }
 export const newPlayer = (style: Style, route: string, layout: Player['layout'], seed: number): Player => ({ style, layout, route: ROUTES[route], mode: 'normal', rng: seed * 7919 + 13, leg: 0, arrived: 0, calledHelp: 0 })
@@ -87,7 +87,7 @@ export function act(s: State, p: Player) {
   }
   if (s.flight) return
   const next = p.route[p.leg]
-  if (good && s.at !== 'earth' && detour(s)) return
+  if (good && s.at !== 'earth' && detour(s, (s.t - p.arrived) / 24)) return
   if (!next) return
   if (s.at) {
     const site = sitesOf(s, s.at)
@@ -112,12 +112,12 @@ export function act(s: State, p: Player) {
   }
   if (next === 'edge' && ok) {
     // Without the Needle and its helium the edge is only cold and dark: gather more first.
-    if (!s.mods.some((m) => m.k === 'needle' && !m.build) || s.res.helium < needleHelium(starDistance('sol', p.route[p.leg + 1])) || supplyAt(s, 0) < demandAt(s, 0) * 1.12 || (waterDays(s) < 850 && s.res.ice < capacity(s).ice - 6) || foodDays(s) < 400) { if (stay > 60) shuttle(s); return }
+    if (!s.mods.some((m) => m.k === 'needle' && !m.build) || s.res.helium < needleHelium(starDistance(s.sys, p.route[p.leg + 1])) || supplyAt(s, 0) < demandAt(s, 0) * 1.12 || (waterDays(s) < 850 && s.res.ice < capacity(s).ice - 6) || foodDays(s) < 400) { if (stay > 60) shuttle(s); return }
   }
   if (hot && next !== 'edge') ok = true
   if (!ok) return
   const go = (d: string) => { const mode: Mode = good ? pickPlan(s, d)?.mode ?? 'eco' : p.style === 'greedy' ? 'fast' : 'normal'; let e = depart(s, d, mode); if (e === 'noFuel') e = depart(s, d, 'eco'); if (e === 'noFuel' && stay > 200) { if (!callHelp(s)) p.calledHelp++; if (stay > 500) e = depart(s, d, 'drift') } return !e }
-  if (good && !hot && next !== 'edge' && next !== 'moon') { const f = pickPlan(s, next); if (f && stay < 700 && (foodDays(s) < f.hours / 24 + 50 || waterDays(s) < f.hours / 24 + 90)) return }
+  if (good && !hot && next !== 'edge' && next !== 'moon') { const f = pickPlan(s, next); if (f && (foodDays(s) < f.hours / 24 + 50 || waterDays(s) < f.hours / 24 + (sitesOf(s, next).some((x) => x.k === 'ice' && x.left > 40) ? 90 : 330))) return }
   if (good && !hot && next !== 'edge' && next !== 'moon') { const f = plan(s, next, 'normal'); if (f && supplyAt(s, f.light) < demandAt(s, f.light) * 0.95 && stay < 500) return }
   if (go(next === 'edge' ? EDGE : next)) p.leg++
 }
@@ -125,12 +125,16 @@ const pickPlan = (s: State, d: string) => { const n = plan(s, d, 'normal'); retu
 const waterDays = (s: State) => (s.res.water + s.res.ice * 95) / (alive(s).length * 1.35 + count(s, 'greenhouse') * 1.6)
 const foodDays = (s: State) => { const n = -(net(s, 'food')); return n > 0.2 ? s.res.food / n : 999 }
 /** Water, parts or food run low and this place has nothing: go to the nearest place that has it. */
-const best = (s: State, id: string) => { const f = plan(s, id, 'normal'); return f && f.fuel <= s.res.fuel * 0.9 ? f : plan(s, id, 'eco') }
-function detour(s: State): boolean {
-  const here = s.at ? sitesOf(s, s.at) : [], ice = waterDays(s) < 170, metal = s.res.metals + s.res.parts < 22
+const best = (s: State, id: string) => { const f = plan(s, id, 'normal'); if (f && f.fuel <= s.res.fuel * 0.9) return f; const e = plan(s, id, 'eco'); return e && e.fuel <= s.res.fuel ? e : plan(s, id, 'drift') }
+function detour(s: State, stay: number): boolean {
+  const here = s.at ? sitesOf(s, s.at) : [], ice = waterDays(s) < 500, metal = s.res.metals + s.res.parts < 22
+  // Take what this place has before going for the other thing.
+  if (stay < 60 && here.some((x) => x.left > 5 && (x.k === 'ice' ? ice : x.k === 'metals' && metal))) return false
   for (const [bad, k] of [[ice, 'ice'], [metal, 'metals']] as const) {
     if (!bad || here.some((x) => x.k === k && x.left > 5)) continue
     const d = Object.values(BODIES).filter((b) => b.sys === s.sys && b.id !== s.at && b.rad < 1 && sitesOf(s, b.id).some((x) => x.k === k && x.left > 25)).map((b) => ({ id: b.id, f: best(s, b.id) })).filter((x) => x.f && x.f.fuel <= s.res.fuel && (k === 'ice' || x.f.hours / 24 < waterDays(s) - 60)).sort((a, b) => a.f!.hours - b.f!.hours)[0]
+    // Leave while the water still lasts for the way.
+    if (k === 'ice' && d && waterDays(s) > Math.max(170, d.f!.hours / 24 + 100)) continue
     if (d && !depart(s, d.id, d.f!.mode)) return true
   }
   return false
@@ -138,6 +142,7 @@ function detour(s: State): boolean {
 const SYS: Record<string, 1> = { proxima: 1, barnard: 1 }
 /** Goes between the metal and helium places until the Needle is ready. */
 function shuttle(s: State) {
+  if (s.sys !== 'sol') return
   if (supplyAt(s, 0) < demandAt(s, 0) * 1.12 && s.res.metals > 40) return
   const needHe = s.res.helium < needleHelium(5.96), dry = waterDays(s) < 850 && s.res.ice < capacity(s).ice - 6, want = needHe ? ['saturn', 'uranus'] : dry ? ['enceladus', 'tethys', 'dione', 'rhea', 'callisto', 'ceres'] : ['psyche', 'vesta', 'callisto', 'iapetus', 'rhea']
   const d = want.filter((id) => id !== s.at && sitesOf(s, id).some((x) => x.k === (needHe ? 'helium' : dry ? 'ice' : 'metals') && x.left > 5)).map((id) => ({ id, f: plan(s, id, 'eco') })).filter((x) => x.f && x.f.fuel < s.res.fuel).sort((a, b) => a.f!.hours - b.f!.hours)[0]
