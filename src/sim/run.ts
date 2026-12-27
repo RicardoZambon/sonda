@@ -18,7 +18,7 @@ export function play(style: Style, route: string, layout: Player['layout'], seed
   for (const v of [...Object.values(s.res), s.battery, s.co2]) if (!Number.isFinite(v) || v < 0) return { s, p, err: 'bad number' }
   return { s, p, err: null }
 }
-if (args[0] === 'why') for (let i = 1; i <= 5; i++) play(args[1] as Style, args[2], 'near', i, 'normal', Number(args[3] ?? 11), -1)
+if (args[0] === 'why') for (let i = 1; i <= 5; i++) play(args[1] as Style, args[2], (args[4] ?? 'near') as Player['layout'], i, 'normal', Number(args[3] ?? 11), -1)
 else if (args[0] === 'watch') {
   const { s } = play(args[1] as Style, args[2] ?? 'classic', 'near', Number(args[3] ?? 1), (args[4] ?? 'normal') as Level, Number(args[5] ?? 8), Number(args[6] ?? 60))
   console.log(s.over, s.goalsDone.map((g) => g.id + '@' + Math.round(g.t / 24)).join(' '), s.stats)
@@ -36,7 +36,7 @@ else if (args[0] === 'watch') {
   }
   if (part === 0) out.push('| Player | Runs | Ship alive | Deaths | Rescued | Goals of 16 | Reached a new world | Years | Help calls | Causes of death |', '|---|---|---|---|---|---|---|---|---|---|')
   const seeds = Array.from({ length: runs }, (_, i) => i + 1)
-  for (const lv of ['calm', 'normal', 'hard'] as Level[]) for (const st of ['careful', 'greedy', 'careless', 'idle'] as Style[]) row(`${st}, ${lv}`, () => seeds.map((i) => play(st, 'classic', 'near', i, lv, years)))
+  for (const lv of ['calm', 'normal', 'hard'] as Level[]) for (const st of ['careful', 'greedy', 'careless', 'idle'] as Style[]) row(`${st}, ${lv}`, () => seeds.map((i) => play(st, 'classic', 'near', i, lv, st === 'idle' ? Math.min(3, years) : years)))
   for (const r of Object.keys(ROUTES)) if (r !== 'classic') row(`careful, route ${r}`, () => seeds.map((i) => play('careful', r, 'near', i, 'normal', years)))
   for (const l of ['spread', 'random'] as const) row(`careful, layout ${l}`, () => seeds.map((i) => play('careful', 'classic', l, i, 'normal', years)))
   console.log(out.join('\n'))

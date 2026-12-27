@@ -258,7 +258,9 @@ export function crewStep(s: State) {
     if ((s.t + p.id) % 4 === 0) { let sum = 0; const f = moodTarget(s, p); for (const k in f) sum += f[k]; p.mood = clamp(p.mood + (clamp(sum) - p.mood) * 0.047) }
     p.boost *= 0.9955; if (Math.abs(p.boost) < 0.05) p.boost = 0
     // Body.
-    if (s.res.food <= 0) p.hunger = clamp(p.hunger + 0.15 * lv.harm); else p.hunger = clamp(p.hunger - 2)
+    // A harvest that covers half of the need keeps people weak, but alive.
+    const starve = clamp((s.unfed - 0.2) * 170)
+    p.hunger = p.hunger < starve ? Math.min(starve, p.hunger + 0.15 * lv.harm) : Math.max(starve, p.hunger - 2)
     p.acute *= 0.99711 // half-life of ten days
     if (p.acute > 160 && chance(s, 0.02)) { const fresh = !p.conds.some((c) => c.k === 'radiation'); hurt(s, p, 'radiation', clamp((p.acute - 120) * 0.12, 6, 50) * lv.harm); if (fresh) { log(s, 'radSick', who(p), 3); halt(s, 'radSick') } }
     if (chance(s, (0.00011 + (p.mood < 35 ? 0.0001 : 0) + (p.fatigue > 80 ? 0.0002 : 0)) * lv.harm)) { hurt(s, p, 'illness', between(s, 14, 40)); log(s, 'illness', who(p), 2) }

@@ -39,7 +39,7 @@ function remove() { if (!sure.value) { sure.value = true; return } const e = scr
     <h2><Icon :n="m.k" :s="26" />{{ t('mod.' + m.k) }}</h2>
     <p v-if="m.fault" class="warn"><Icon :n="m.fault.k" />{{ t('al.fault.' + m.fault.k, { mod: '@mod.' + m.k }) }}</p>
     <p v-if="m.build" class="here"><Icon n="build" />{{ t('building') }}. {{ t('progress', { n: Math.round(m.build.done / m.build.need * 100) }) }}</p>
-    <p v-if="!info.live" class="warn"><Icon n="alert" />{{ t('cutOff') }}</p>
+    <p v-if="!info.live && !m.build" class="warn"><Icon n="alert" />{{ t('cutOff') }}</p>
     <p v-else-if="!m.on && !m.off && !m.build && !m.fault" class="warn"><Icon n="energy" />{{ t('noPower') }}</p>
     <p>{{ t('about.' + m.k) }}</p>
     <dl class="meters"><div v-if="!m.build"><dt>{{ t('condition') }}</dt><dd><Bar :v="m.cond" :bad="m.cond < 45" />{{ Math.round(m.cond) }}</dd></div>

@@ -1,3 +1,4 @@
+import { ambient } from './bodies'
 import { alive, daysLeft, worst } from './core'
 import { canGoOut, openTasks } from './crew'
 import { batteryCap, capacity, isOuter, mod, NEEDLE_KWH, works } from './modules'
@@ -21,6 +22,8 @@ export function alerts(s: State): Alert[] {
   }
   if (s.storm) a.push(s.storm.warn > 0 ? { id: 'storm', k: 'stormSoon', lv: 3, p: { hours: s.storm.warn }, by: [], act: s.shelter ? undefined : 'shelter' } : { id: 'storm', k: s.shelter ? 'stormSafe' : 'stormNow', lv: s.shelter ? 2 : 3, p: { hours: s.storm.left }, by: [], act: s.shelter ? undefined : 'shelter' })
   else if (s.shelter) a.push({ id: 'storm', k: 'shelterIdle', lv: 1, p: {}, by: [], act: 'unshelter' })
+  const glow = ambient(s), dose = Math.max(0, ...crew.map((p) => p.acute))
+  if (glow > 0.3 && dose > 25) a.push({ id: 'glow', k: 'glow', lv: dose > 90 ? 3 : 2, p: { body: '@body.' + s.at, days: Math.max(0, Math.round((150 - dose) / (glow * 24 * 0.7))) }, by: [], act: 'map' })
   if (s.co2 > 40) a.push({ id: 'co2', k: 'co2', lv: 3, p: { co2: Math.round(s.co2) }, by: [] })
   const cap = capacity(s)
   for (const [r, bad, soon] of [['oxygen', 12, 30], ['water', 25, 60], ['food', 30, 70]] as [Res, number, number][]) {

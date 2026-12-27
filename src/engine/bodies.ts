@@ -108,3 +108,5 @@ for (const st of STARS.slice(1)) {
 }
 export const bodiesOf = (sys: string) => Object.values(BODIES).filter((b) => b.sys === sys)
 export const EPH = eph as unknown as { epoch: number; moons: Record<string, { r: number[]; v: number[] }>; small: Record<string, { e: number; i: number; node: number; peri: number; M: number; a: number; n: number }> }
+/** Dose in the hull without shielding, mSv per hour. */
+export const ambient = (s: { at: string | null; flight: unknown }) => 0.02 + (s.at && !s.flight ? BODIES[s.at].rad : 0)

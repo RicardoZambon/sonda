@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { SPEC } from '../../engine/game'
+import { GOALS } from '../../engine/goals'
 import { count, TECH } from '../../engine/modules'
 import type { Kind } from '../../engine/types'
 import { num, t } from '../i18n'
@@ -8,7 +9,9 @@ import { game, ui } from '../store'
 import Icon from '../Icon.vue'
 import Bar from '../Bar.vue'
 
-const kinds = computed(() => { void ui.v; const s = game(); return (Object.keys(SPEC) as Kind[]).filter((k) => !SPEC[k].fixed).map((k) => { const p = SPEC[k]; return { k, p, n: count(s, k), locked: s.knowledge < p.know, metals: s.res.metals < p.metals, parts: s.res.parts < p.parts } }).sort((a, b) => Number(a.locked) - Number(b.locked)) })
+/** The module of the next goal comes first. */
+const wish = computed(() => { void ui.v; const g = GOALS[game().goal]?.id; return g === 'bay' ? 'probes' : g })
+const kinds = computed(() => { void ui.v; const s = game(); return (Object.keys(SPEC) as Kind[]).filter((k) => !SPEC[k].fixed).map((k) => { const p = SPEC[k]; return { k, p, n: count(s, k), locked: s.knowledge < p.know, metals: s.res.metals < p.metals, parts: s.res.parts < p.parts } }).sort((a, b) => Number(b.k === wish.value) - Number(a.k === wish.value) || Number(a.locked) - Number(b.locked)) })
 const works = computed(() => { void ui.v; return game().mods.filter((m) => m.build) })
 </script>
 <template>

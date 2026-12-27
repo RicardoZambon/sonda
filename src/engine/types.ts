@@ -41,6 +41,7 @@ export interface State {
   mods: Module[]; crew: Person[]; ties: Record<string, number>
   res: Record<Res, number>; battery: number; co2: number
   /** Hours without enough water. */ dry: number
+  /** Share of the food need that was missing in the last hour. */ unfed: number
   power: { supply: number; demand: number; used: number; solar: number; short: boolean }
   /** Mean change per day: resource -> cause -> amount. */ flow: Record<string, Record<string, number>>; flowT: number
   sys: string; at: string | null; pos: Vec; flight: Flight | null; nav: number

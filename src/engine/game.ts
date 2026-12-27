@@ -1,4 +1,4 @@
-import { BODIES, STAR } from './bodies'
+import { ambient, BODIES, STAR } from './bodies'
 import { alive, change, chance, clamp, decayFlow, halt, hour, hurt, LEVEL, log, who } from './core'
 import { crewStep, hasTech, makePerson, openTasks, shield } from './crew'
 import { answer, eventStep } from './events'
@@ -18,7 +18,7 @@ const LAYOUT: [Kind, number, number][] = [
 export function newGame(seed = 1, level: Level = 'normal', ship = 'Andorinha'): State {
   const s: State = {
     v: VERSION, seed, rng: seed | 0, level, ship, t: 6, rev: 1, nextId: 1, mods: [], crew: [], ties: {},
-    res: { oxygen: 190, water: 1250, food: 760, parts: 34, metals: 34, ice: 0, fuel: 75, helium: 0 }, battery: 380, co2: 4, dry: 0,
+    res: { oxygen: 190, water: 1250, food: 850, parts: 34, metals: 34, ice: 0, fuel: 75, helium: 0 }, battery: 380, co2: 4, dry: 0, unfed: 0,
     power: { supply: 0, demand: 0, used: 0, solar: 0, short: false }, flow: {}, flowT: 1,
     sys: 'sol', at: 'earth', pos: [1, 0, 0], flight: null, nav: 100, sites: {}, mining: null, visited: ['earth'], probes: [], knowledge: 0,
     policy: { rations: false, saving: false, autoCall: false, autoEvening: false, autoShelter: false, partsGoal: 30, fuelGoal: 60, craft: true, refine: true },
@@ -31,8 +31,8 @@ export function newGame(seed = 1, level: Level = 'normal', ship = 'Andorinha'): 
   const q = s.mods.find((m) => m.k === 'quarters')!.id
   for (let i = 0; i < 5; i++) s.crew.push(makePerson(s, i, q))
   for (const a of s.crew) for (const b of s.crew) if (a.id < b.id) s.ties[`${a.id}:${b.id}`] = Math.round(between(s, 0, 22))
-  if (level === 'calm') { s.res.food = 1000; s.res.water = 1600; s.res.parts = 50; s.res.metals = 44 }
-  if (level === 'hard') { s.res.food = 600; s.res.water = 1000; s.res.parts = 24 }
+  if (level === 'calm') { s.res.food = 1100; s.res.water = 1600; s.res.parts = 50; s.res.metals = 44 }
+  if (level === 'hard') { s.res.food = 680; s.res.water = 1000; s.res.parts = 24 }
   s.pos = posAU('earth', jd(s))
   s.nextStorm = Math.round(between(s, 40, 90) * 24); s.nextHit = Math.round(between(s, 80, 180) * 24); s.nextEvent = Math.round(between(s, 14, 24) * 24)
   log(s, 'start', { ship }, 1)
@@ -51,7 +51,10 @@ export function loadOf(s: State, m: Module, l = light(s)): number {
   if (m.k === 'refinery' && refining(s)) kw += 14
   return kw
 }
-const refining = (s: State) => s.policy.refine && s.res.fuel < Math.min(s.policy.fuelGoal, capacity(s).fuel) - 0.2 && s.res.ice >= 0.3 && s.battery > batteryCap(s) * 0.4
+/** Ice is also the water of tomorrow: away from an ice site the refinery leaves a reserve. */
+export const ICE_KEPT = 40
+const iceKept = (s: State) => s.at && !s.flight && s.mining !== null && s.sites[s.at]?.[s.mining]?.k === 'ice' ? 0.3 : ICE_KEPT
+const refining = (s: State) => s.policy.refine && s.res.fuel < Math.min(s.policy.fuelGoal, capacity(s).fuel) - 0.2 && s.res.ice >= iceKept(s) && s.battery > batteryCap(s) * 0.4
 export function powerStep(s: State) {
   const l = light(s), live = paths(s).live, cap = batteryCap(s)
   let solar = 0, supply = 0
@@ -106,10 +109,11 @@ function resourceStep(s: State) {
     m.tend = Math.max(0, m.tend - 1.3)
     if (s.res.water <= 0) continue
     const wet = near(s, m).some((q) => q.k === 'water' && works(q)) ? 1.1 : 1, g = m.tend / 100 * eff(m)
-    change(s, 'food', 'greenhouse', 0.2 * g * wet); change(s, 'oxygen', 'greenhouse', 0.03 * g); change(s, 'water', 'greenhouse', -0.06)
+    change(s, 'food', 'greenhouse', 0.22 * g * wet); change(s, 'oxygen', 'greenhouse', 0.03 * g); change(s, 'water', 'greenhouse', -0.04)
     s.co2 = clamp(s.co2 - 0.2 * g)
   }
-  change(s, 'food', 'crew', -0.075 * n * (s.policy.rations ? 0.7 : 1))
+  const eat = 0.075 * n * (s.policy.rations ? 0.7 : 1)
+  s.unfed = 1 + change(s, 'food', 'crew', -eat) / Math.max(eat, 1e-9)
   if (s.res.ice > 0 && s.res.water < cap.water * 0.7 && ready(s, 'water').length) { const i = Math.min(s.res.ice, 0.15); change(s, 'ice', 'melt', -i); change(s, 'water', 'melt', i * 100) }
   const r = ready(s, 'refinery')[0]
   if (r && refining(s)) { const i = -change(s, 'ice', 'refine', -0.24 * eff(r)); change(s, 'fuel', 'refine', i * 0.8); change(s, 'oxygen', 'refine', i * 2) }
@@ -162,7 +166,6 @@ function faultStep(s: State) {
 }
 
 // --- Radiation -------------------------------------------------------------
-export const ambient = (s: State) => 0.02 + (s.at && !s.flight ? BODIES[s.at].rad : 0)
 function stormStep(s: State) {
   const lv = LEVEL[s.level], l = light(s)
   if (!s.storm && s.t >= s.nextStorm) {
@@ -235,7 +238,7 @@ export function siteRange(s: State, id: string, i: number): [number, number] {
 function probeStep(s: State) {
   for (const p of s.probes) if (s.t >= p.t1) {
     const b = { body: '@body.' + p.target }
-    if (chance(s, 0.06)) { log(s, 'probeLost', b, 2); continue }
+    if (s.goal > 2 && chance(s, 0.06)) { log(s, 'probeLost', b, 2); continue }
     for (const x of sitesOf(s, p.target)) x.cert = 1 - (1 - x.cert) * (1 - p.q)
     s.knowledge += 3; log(s, 'probeDone', b, 1); halt(s, 'probe:' + p.target)
   }
@@ -390,7 +393,7 @@ export function helpError(s: State): Err { return s.sys !== 'sol' || s.flight?.k
 export const helpTime = (s: State) => Math.round(48 + flightTime(Math.max(0.003, len(sub(s.pos, posAU('earth', jd(s))))), 25, 140).hours)
 export function callHelp(s: State): Err { const e = helpError(s); if (e) return e; s.lastHelp = s.t; s.drone = { t: s.t + helpTime(s) }; log(s, 'helpGo', {}, 1); return null }
 
-export { answer, openTasks, W, H, batteryCap as batteryCapOf, capacity, count, placeError, ready, SPEC }
+export { ambient, answer, openTasks, W, H, batteryCap as batteryCapOf, capacity, count, placeError, ready, SPEC }
 export const save = (s: State) => JSON.stringify(s)
 export function load(text: string): State | null {
   try { const s = JSON.parse(text) as State; return s && s.v === VERSION && Array.isArray(s.mods) && Array.isArray(s.crew) ? s : null } catch { return null }

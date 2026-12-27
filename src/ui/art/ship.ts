@@ -2,12 +2,12 @@ import { BODIES, STAR } from '../../engine/bodies'
 import { light } from '../../engine/game'
 import { isOuter, mod, near, NEEDLE_KWH, paths, placeError, SPEC, W, H, works } from '../../engine/modules'
 import { len } from '../../engine/orbits'
-import type { Kind, Module, Person, State } from '../../engine/types'
+import type { Kind, Module, Person, State, TaskKind } from '../../engine/types'
 import { ICONS } from './icons'
 
 export const CW = 100, CH = 80
 export interface View { w: number; h: number; k: number; ox: number; oy: number; t: number; calm: boolean; mod: number | null; person: number | null; hover: string | null; place: Kind | null; dpr: number; nobody: string; names: Record<string, string> }
-export interface Actor { x: number; y: number; path: number[]; at: number; dir: number; moving: boolean; out: boolean }
+export interface Actor { x: number; y: number; path: number[]; at: number; dir: number; moving: boolean; out: boolean; k?: TaskKind }
 export const INK = { night: '#0d1129', cloth: '#181d45', cream: '#f6ead0', amber: '#f3b15f', rose: '#ff8b8f', mint: '#86d9b4', blue: '#94b8ff', dim: '#a7abd0' }
 
 const ROOM: Record<Kind, string> = {
@@ -157,7 +157,7 @@ function scaffold(c: CanvasRenderingContext2D, m: Module, color: string) {
   c.globalAlpha = 0.5; line(c, [8, CH - 8, CW - 8, 8], INK.amber, 1.5); line(c, [8, 8, CW - 8, CH - 8], INK.amber, 1.5); c.globalAlpha = 1
 }
 function figure(c: CanvasRenderingContext2D, p: Person, a: Actor, v: View) {
-  const suit = SUIT[p.look % 16], skin = SKIN[p.look % 16], hair = HAIR[p.look % 16], k = p.task.k, lie = !a.moving && (k === 'sleep' || k === 'bed')
+  const suit = SUIT[p.look % 16], skin = SKIN[p.look % 16], hair = HAIR[p.look % 16], k = a.k ?? p.task.k, lie = !a.moving && (k === 'sleep' || k === 'bed')
   const t = v.calm ? 0 : v.t, step = a.moving && !v.calm ? Math.sin(t * 11 + p.id) : 0, sel = v.person === p.id
   c.save(); c.translate(a.x, a.y)
   if (sel) { c.beginPath(); c.ellipse(0, 0, 12, 4, 0, 0, 7); c.fillStyle = INK.cream; c.fill() }

@@ -7,8 +7,8 @@ import { ambient, demandAt, depart, jump, jumpError, launchProbe, MINE_CERT, PRO
 import { len, needleEdge, posAU, sub } from '../../engine/orbits'
 import { NEEDLE_KWH, ready } from '../../engine/modules'
 import { jd } from '../../engine/flight'
-import type { Mode } from '../../engine/types'
-import { bodyName, has, num, short, span, t } from '../i18n'
+import type { Mode, State } from '../../engine/types'
+import { bodyName, has, names, num, short, span, t } from '../i18n'
 import { game, run, toast, touch, ui } from '../store'
 import Icon from '../Icon.vue'
 import Mark from '../Mark.vue'
@@ -20,11 +20,13 @@ const places = computed(() => { void day.value; const s = game(); return bodiesO
 const body = computed(() => ui.body && ui.body !== EDGE ? BODIES[ui.body] : null)
 const plans = computed(() => { void ui.v; const s = game(); if (!ui.body || s.flight?.kind === 'needle') return []; const l = (['eco', 'normal', 'fast'] as Mode[]).map((m) => plan(s, ui.body!, m)).filter((p) => !!p); if (l.length && l[0].fuel > s.res.fuel) { const d = plan(s, ui.body, 'drift'); if (d) l.push(d) } return l })
 const chosen = computed(() => plans.value.find((p) => p.mode === mode.value) ?? plans.value[1] ?? null)
+/** Inside a stitch there is no light. After it a long way to the first world follows, so the check asks for a reserve. */
+const dark = computed(() => { void ui.v; const s = game(), d = star.value ? needleHours(starDistance(s.sys, star.value.id)) / 24 + 200 : 0; return { a: supplyAt(s, 0), b: demandAt(s, 0), bad: lacking(s, d) } })
+const lacking = (s: State, d: number) => { const bad: string[] = [], water = daysLeft(s, 'water') * (1 + s.res.ice * 100 / Math.max(1, s.res.water)); if (water < d * 1.1) bad.push(t('res.water')); if (daysLeft(s, 'food') < d * 1.1) bad.push(t('res.food')); if (daysLeft(s, 'oxygen') < d) bad.push(t('res.oxygen')); return bad }
 const forecast = computed(() => {
   const s = game(), p = chosen.value; if (!p) return null
   const d = p.hours / 24, n = alive(s).length
-  const bad: string[] = []
-  const water = daysLeft(s, 'water') * (1 + s.res.ice * 100 / Math.max(1, s.res.water)); if (water < d * 1.1) bad.push(t('res.water')); if (daysLeft(s, 'food') < d * 1.1) bad.push(t('res.food')); if (daysLeft(s, 'oxygen') < d) bad.push(t('res.oxygen'))
+  const bad = lacking(s, d)
   return { bad, a: supplyAt(s, p.light), b: demandAt(s, p.light), n }
 })
 const sites = computed(() => { void ui.v; const s = game(); return body.value ? sitesOf(s, body.value.id).map((x, i) => ({ ...x, i, range: siteRange(s, body.value!.id, i), mark: body.value!.sites[i].mark })) : [] })
@@ -59,6 +61,8 @@ const lightText = (l: number) => short(l * 100) + '%'
       </template>
       <template v-if="star.id !== game().sys">
         <p class="cost"><Icon n="needle" />{{ t('stitchCost', { h: needleHelium(starDistance(game().sys, star.id)), d: Math.round(needleHours(starDistance(game().sys, star.id)) / 24) }) }}</p>
+        <ul class="check"><li :class="dark.a < dark.b ? 'bad' : 'good'"><Icon n="energy" />{{ t('powerIn', { a: Math.round(dark.a), b: Math.round(dark.b) }) }}<template v-if="dark.a < dark.b"> {{ t('powerInBad') }}</template></li>
+          <li :class="dark.bad.length ? 'bad' : 'good'"><Icon :n="dark.bad.length ? 'alert' : 'check'" />{{ dark.bad.length ? t('supBad', { list: names(dark.bad) }) : t('supOk') }}</li></ul>
         <button class="main" :disabled="!!jumpError(game(), star.id)" @click="stitch">{{ t('stitch') }}</button>
         <p v-if="jumpError(game(), star.id)" class="warn"><Icon n="alert" />{{ t('err.' + jumpError(game(), star.id)) }}<template v-if="charge !== null && charge < 1"> {{ num(charge * 100) }}%</template></p>
         <p class="dim">{{ t('needleTruth') }}</p>
@@ -82,7 +86,7 @@ const lightText = (l: number) => short(l * 100) + '%'
       </div>
       <template v-if="chosen && forecast">
         <ul class="check">
-          <li :class="forecast.bad.length ? 'bad' : 'good'"><Icon :n="forecast.bad.length ? 'alert' : 'check'" />{{ forecast.bad.length ? t('supBad', { list: forecast.bad.join(', ') }) : t('supOk') }}</li>
+          <li :class="forecast.bad.length ? 'bad' : 'good'"><Icon :n="forecast.bad.length ? 'alert' : 'check'" />{{ forecast.bad.length ? t('supBad', { list: names(forecast.bad) }) : t('supOk') }}</li>
           <li :class="forecast.a < forecast.b ? 'bad' : 'good'"><Icon n="energy" />{{ t('powerThere', { a: Math.round(forecast.a), b: Math.round(forecast.b) }) }}. {{ t('lightThere') }}: {{ lightText(chosen.light) }}. <template v-if="forecast.a < forecast.b">{{ t('powerThereBad') }}</template></li>
           <li v-if="STAR[game().sys].lum / chosen.minSun ** 2 > 4 && chosen.minSun < len(game().pos) * 0.8" class="bad"><Icon n="sun" />{{ t('nearSun', { n: num(chosen.minSun, 2) }) }}</li>
         </ul>

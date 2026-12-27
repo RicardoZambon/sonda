@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { build, SPEC } from '../../engine/game'
 import { isOuter, mod, near, paths, W, H, placeError } from '../../engine/modules'
-import type { Kind, Person, State } from '../../engine/types'
+import type { Kind, Person, State, TaskKind } from '../../engine/types'
 import { t } from '../i18n'
 import { game, toast, touch, ui } from '../store'
 import { CH, CW, drawMarks, drawShip, drawSky, type Actor, type View } from '../art/ship'
@@ -11,7 +11,8 @@ import * as sound from '../sound'
 
 const box = ref<HTMLDivElement>(), canvas = ref<HTMLCanvasElement>(), actors = new Map<number, Actor>()
 const cam = { k: 1, ox: 0, oy: 0, tk: 1, tx: 0, ty: 0, free: false }
-let hover: string | null = null, raf = 0, last = 0, watchSize: ResizeObserver, sample = new Map<number, { at: number; until: number }>()
+let hover: string | null = null, raf = 0, last = 0, watchSize: ResizeObserver, sample = new Map<number, Seen & { until: number }>()
+interface Seen { at: number; k: TaskKind; outside: boolean }
 
 function fit(jump = false) {
   const s = game(), el = box.value; if (!s || !el) return
@@ -25,31 +26,32 @@ function fit(jump = false) {
 }
 /** A place on the floor of the room. Beds and tables have their own places. */
 function spot(s: State, p: Person): [number, number] {
-  const id = goal(s, p), m = mod(s, id) ?? s.mods[0], here = s.crew.filter((q) => q.alive && goal(s, q) === id), i = here.indexOf(p), n = here.length
+  const g = goal(s, p), id = g.at, m = mod(s, id) ?? s.mods[0], here = s.crew.filter((q) => q.alive && goal(s, q).at === id), i = here.indexOf(p), n = here.length
   if (isOuter(m)) return [m.x * CW + 30 + i * 34, m.y * CH + 20]
-  if (p.outside && p.task.k === 'mine') return [m.x * CW + 34 + i * 30, (m.y + (near(s, m).some((q) => q.y > m.y) ? -0.12 : 1.42)) * CH]
-  if (m.k === 'quarters' && p.task.k === 'sleep') return [m.x * CW + (i % 2 ? 78 : 32), m.y * CH + (i > 3 ? 69 : i < 2 ? 40 : 62)]
-  if (m.k === 'medbay' && p.task.k === 'bed') return [m.x * CW + 42, m.y * CH + 52]
+  if (g.outside && g.k === 'mine') return [m.x * CW + 34 + i * 30, (m.y + (near(s, m).some((q) => q.y > m.y) ? -0.12 : 1.42)) * CH]
+  if (m.k === 'quarters' && g.k === 'sleep') return [m.x * CW + (i % 2 ? 78 : 32), m.y * CH + (i > 3 ? 69 : i < 2 ? 40 : 62)]
+  if (m.k === 'medbay' && g.k === 'bed') return [m.x * CW + 42, m.y * CH + 52]
   return [m.x * CW + (n === 1 ? (m.k === 'bridge' ? 46 : 60) : 20 + (i * 60) / Math.max(1, n - 1)), m.y * CH + 70]
 }
 /** At high speed a person changes room many times a second. The picture then follows more slowly. */
-function goal(s: State, p: Person) {
-  if (!ui.running || ui.speed < 3) return p.at
+function goal(s: State, p: Person): Seen {
+  const real = { at: p.at, k: p.task.k, outside: p.outside }
+  if (!ui.running || ui.speed < 3) return real
   const q = sample.get(p.id), now = performance.now()
-  if (!q || now > q.until || !mod(s, q.at)) { sample.set(p.id, { at: p.at, until: now + 1300 + (p.id * 173) % 500 }); return p.at }
-  return q.at
+  if (!q || now > q.until || !mod(s, q.at)) { sample.set(p.id, { ...real, until: now + 1300 + (p.id * 173) % 500 }); return real }
+  return q
 }
 function move(s: State, dt: number) {
   const d = paths(s).dist
   for (const p of s.crew) if (p.alive) {
-    const g = goal(s, p); let a = actors.get(p.id)
-    if (!a) { const [x, y] = spot(s, p); actors.set(p.id, a = { x, y, path: [], at: g, dir: 1, moving: false, out: p.outside }); continue }
+    const see = goal(s, p), g = see.at; let a = actors.get(p.id)
+    if (!a) { const [x, y] = spot(s, p); actors.set(p.id, a = { x, y, path: [], at: g, dir: 1, moving: false, out: see.outside, k: see.k }); continue }
     if (a.at !== g) {
       const path: number[] = []; let c = a.path[0] ?? a.at, guard = 0; const back = d.get(g)
       while (c !== g && back && guard++ < 40) { const m = mod(s, c); if (!m) break; const n = near(s, m).filter((q) => (back.get(q.id) ?? 99) < (back.get(c) ?? 99)).sort((x, y) => back.get(x.id)! - back.get(y.id)!)[0]; if (!n) break; path.push(n.id); c = n.id }
       a.path = path; a.at = g
     }
-    a.out = p.outside && a.path.length < 1
+    a.k = see.k; a.out = see.outside && a.path.length < 1
     const [tx, ty] = a.path.length > 1 ? (() => { const m = mod(s, a.path[0]); return m ? [m.x * CW + 50, m.y * CH + 70] : spot(s, p) })() : spot(s, p)
     const dx = tx - a.x, dy = ty - a.y, far = Math.hypot(dx, dy), v = (ui.speed >= 3 && ui.running ? 520 : ui.speed === 2 && ui.running ? 330 : 130) * dt
     if (far <= v || (ui.calm && far > 0)) { a.x = tx; a.y = ty; if (a.path.length > 1) a.path.shift(); else { a.path = []; a.moving = false } }
