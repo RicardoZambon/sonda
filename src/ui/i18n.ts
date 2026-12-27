@@ -16,12 +16,16 @@ const value = (v: string | number | undefined): string => {
   if (v.startsWith('@body.')) return bodyName(v.slice(6))
   return v[0] === '@' ? t(v.slice(1)) : v
 }
+/** Portuguese puts an article before Earth and the Moon: `{de:body}` gives "da Terra" but "de Marte". */
+const joined = (w: string, v: string | number | undefined) => { const f = v === '@body.earth' || v === '@body.moon' || v === '@edge'; return (f ? { de: 'da ', em: 'na ', para: 'para a ', o: 'A ' }[w] : { de: 'de ', em: 'em ', para: 'para ', o: '' }[w]) + value(v) }
 /** Text for a key. `{name}` takes a value and `{g|a|b}` follows the gender in `g`. */
 export function t(k: string, p: Params = {}): string {
   const e = DICT[k]
   if (!e) return k
-  return e[lang.value].replace(/\{g\|([^|}]*)\|([^}]*)\}/g, (_, m, f) => (p.g === 'f' ? f : m)).replace(/\{(\w+)\}/g, (_, n) => value(p[n]))
+  return e[lang.value].replace(/\{g\|([^|}]*)\|([^}]*)\}/g, (_, m, f) => (p.g === 'f' ? f : m)).replace(/\{(de|em|para|o):(\w+)\}/g, (_, w, n) => joined(w, p[n])).replace(/\{(\w+)\}/g, (_, n) => value(p[n]))
 }
+/** "Iara, Tomé e Lena" */
+export const names = (list: string[]) => list.length > 1 ? list.slice(0, -1).join(', ') + (lang.value ? ' and ' : ' e ') + list.at(-1) : list[0] ?? ''
 export const num = (v: number, d = 0) => v.toLocaleString(lang.value ? 'en-GB' : 'pt-BR', { maximumFractionDigits: d, minimumFractionDigits: 0 })
 export const signed = (v: number, d = 1) => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), d)
 /** A short number with up to three figures for very large and very small values. */

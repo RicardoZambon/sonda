@@ -7,14 +7,14 @@ import { daysLeft, net } from '../../engine/core'
 import { REACTOR_KW } from '../../engine/modules'
 import { len } from '../../engine/orbits'
 import { RES } from '../../engine/types'
-import { bodyName, date, num, short, signed, span, t } from '../i18n'
+import { date, num, short, signed, span, t } from '../i18n'
 import { game, run, setSpeed, ui } from '../store'
 import { list } from '../store'
 import Icon from '../Icon.vue'
 import * as sound from '../sound'
 
 const place = computed(() => {
-  const s = game(), f = s.flight, name = (d: string) => d === EDGE ? t('edge') : bodyName(d)
+  const s = game(), f = s.flight, name = (d: string) => d === EDGE ? '@edge' : '@body.' + d
   if (!f) return { text: s.at ? t('orbit', { body: name(s.at) }) : t('atEdge', { star: STAR[s.sys].name }), part: 0, left: '' }
   const text = f.kind === 'needle' ? t('stitching', { body: STAR[f.toSys].name }) : t('flying', { body: name(f.dest) })
   return { text, part: f.prog / f.total, left: t('arriveIn', { time: span(f.total - f.prog + (f.delay ?? 0)) }) }

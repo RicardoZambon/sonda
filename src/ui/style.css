@@ -26,9 +26,9 @@ h3 { font-size: 1rem; margin-top: 18px; color: var(--amber); }
 
 .top { display: flex; align-items: center; gap: 22px; padding: 9px 18px; background: var(--cloth); min-width: 0; }
 .where { display: grid; min-width: 0; line-height: 1.25; flex: 0 1 340px; } .where b { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .where > span { color: var(--dim); font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.where .route { position: relative; display: block; height: 18px; overflow: visible; }
-.route::before, .route > i { content: ""; position: absolute; left: 0; top: 7px; height: 3px; width: 100%; background: repeating-linear-gradient(90deg, var(--edge) 0 9px, transparent 9px 15px); } .route > i { background: repeating-linear-gradient(90deg, var(--amber) 0 9px, transparent 9px 15px); }
-.route em { position: absolute; right: 0; top: -2px; font-style: normal; background: var(--cloth); padding-left: 7px; color: var(--cream); font-size: .86rem; }
+.where .route { position: relative; display: block; height: 19px; overflow: visible; }
+.route::before, .route > i { content: ""; position: absolute; left: 0; top: 9px; height: 3px; width: 100%; background: repeating-linear-gradient(90deg, var(--edge) 0 9px, transparent 9px 15px); } .route > i { background: repeating-linear-gradient(90deg, var(--amber) 0 9px, transparent 9px 15px); }
+.route em { position: absolute; right: 0; top: 0; font-style: normal; background: var(--cloth); padding-left: 7px; color: var(--cream); font-size: .86rem; }
 .time { display: flex; align-items: center; gap: 14px; }
 .go { display: flex; align-items: center; gap: 7px; background: var(--amber); color: var(--ink); font-weight: 700; padding: 8px 16px 8px 12px; border-radius: 22px; min-height: 44px; min-width: 112px; } .go.on { background: var(--fold); color: var(--cream); } .go .ic { fill: currentColor; }
 .speeds { display: flex; align-items: center; } .speeds button { padding: 12px 3px; min-height: 44px; } .speeds button i { display: block; width: 15px; height: 14px; clip-path: polygon(0 0, 100% 50%, 0 100%); background: var(--edge); } .speeds .fill i { background: var(--amber); } .speeds small { margin-left: 8px; min-width: 66px; font-size: .9rem; }

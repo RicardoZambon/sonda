@@ -49,8 +49,9 @@ const targetOf = (sys: string, dest: string, edge: Vec | undefined, t0: number) 
 /** The place on the way: the start orbit changes smoothly into the target orbit, with the right speed at both ends. */
 export function wayPoint(sys: string, from: From, dest: string, edge: Vec | undefined, part: number, t: number): Vec {
   const a = free(sys, from, t), b = targetOf(sys, dest, edge, from.t)(t)
-  const p = add(mul(a, 1 - part), mul(b, part)), r = len(p), keep = 0.5 * Math.min(len(a), len(b))
-  // The way bends round the star instead of going through it.
+  // The way bends round the star instead of going through it. The bend grows with the angle between the two ends, so a short hop stays straight.
+  const la = len(a) || 1, lb = len(b) || 1, turn = len(sub(mul(a, 1 / la), mul(b, 1 / lb))) / 2
+  const p = add(mul(a, 1 - part), mul(b, part)), r = len(p), keep = 0.5 * Math.min(la, lb) * turn
   return r > 1e-9 ? mul(p, Math.sqrt(r * r + keep * keep * 4 * part * (1 - part)) / r) : p
 }
 export function plan(s: State, dest: string, mode: Mode): Plan | null {

@@ -3,11 +3,11 @@ import { computed } from 'vue'
 import { GOALS } from '../../engine/goals'
 import { callError, eveningError, helpError } from '../../engine/game'
 import { act, call, help, helpDays, look, open, shelter, together } from '../actions'
-import { num, t } from '../i18n'
+import { names as join, num, t } from '../i18n'
 import { game, list, ui } from '../store'
 import Icon from '../Icon.vue'
 
-const names = (ids: number[]) => ids.map((i) => game().crew.find((p) => p.id === i)?.name).join(', ')
+const names = (ids: number[]) => join(ids.map((i) => game().crew.find((p) => p.id === i)?.name ?? ''))
 const goal = computed(() => GOALS[game().goal])
 const errs = computed(() => { void ui.v; const s = game(); return { call: callError(s), eve: eveningError(s), help: helpError(s) } })
 </script>

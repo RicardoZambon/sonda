@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { bodiesOf, BODIES, STAR, STARS } from '../../engine/bodies'
 import { jd, plan, share, wayPoint, EDGE, starDistance } from '../../engine/flight'
-import { len, needleEdge, posAU, type Vec } from '../../engine/orbits'
+import { add, len, needleEdge, posAU, sub, type Vec } from '../../engine/orbits'
 import { NEEDLE_LY } from '../../engine/modules'
 import type { Mode, State } from '../../engine/types'
 import { bodyName, num, t } from '../i18n'
@@ -20,12 +20,20 @@ function ring(id: string, now: number): Vec[] {
   const b = BODIES[id], n = b.a > 60 ? 220 : 128; o = []
   // A long orbit is drawn only near its place now.
   const per = Math.abs(b.per), part = Math.min(1, 300000 / per)
-  for (let i = 0; i <= n; i++) o.push(posAU(id, now + per * part * (i / n - 0.5)))
+  // Near the star a body moves fast: more points where the line turns.
+  const at = (q: number) => posAU(id, now + per * part * q)
+  const cut = (q0: number, p0: Vec, q1: number, p1: Vec, depth: number) => { if (depth && len(sub(p1, p0)) > 0.12 * Math.min(len(p0), len(p1))) { const q = (q0 + q1) / 2, p = at(q); cut(q0, p0, q, p, depth - 1); cut(q, p, q1, p1, depth - 1) } else o!.push(p1) }
+  let last = at(-0.5); o.push(last)
+  for (let i = 1; i <= n; i++) { const p = at(i / n - 0.5); cut((i - 1) / n - 0.5, last, i / n - 0.5, p, 7); last = p }
   orbits.set(id, o); return o
 }
 function home(jump = false) {
   const s = game(), el = box.value; if (!s || !el) return
-  const m = Math.min(el.clientWidth, el.clientHeight) / 2, d = len(s.pos), focus = ui.body && BODIES[ui.body]?.sys === s.sys ? len(posAU(ui.body, jd(s))) : ui.body === EDGE ? needleEdge(s.sys) : 0
+  const aim = ui.body ?? s.flight?.dest
+  const m = Math.min(el.clientWidth, el.clientHeight) / 2, d = len(s.pos)
+  // A target in the same neighbourhood gets a close view.
+  if (aim && BODIES[aim]?.sys === s.sys) { const v = posAU(aim, jd(s)), near = len(sub(v, s.pos)); if (near < 0.02 && near > 0) { const e = BODIES[aim], c = e.parent ? posAU(e.parent, jd(s)) : v; cam.tk = m / Math.max(near * 1.7, len(sub(v, c)) * 1.5); cam.tx = c[0]; cam.ty = c[1]; if (jump || ui.calm) { cam.k = cam.tk; cam.x = cam.tx; cam.y = cam.ty } return } }
+  const focus = ui.body && BODIES[ui.body]?.sys === s.sys ? len(posAU(ui.body, jd(s))) : ui.body === EDGE ? needleEdge(s.sys) : 0
   const inner = s.sys === 'sol' ? 1.7 : Math.max(...bodiesOf(s.sys).map((b) => b.a)) * 1.15
   cam.tk = m / Math.max(inner, d * 1.18, focus * 1.12); cam.tx = 0; cam.ty = 0
   if (jump || ui.calm) { cam.k = cam.tk; cam.x = 0; cam.y = 0 }
@@ -54,7 +62,7 @@ function system(c: CanvasRenderingContext2D, s: State, w: number, h: number, tim
   placed.length = 0
   // Light at each distance.
   const unit = Math.sqrt(st.lum) * cam.k
-  if (cx > -4000 && cx < 5000) { const g = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, unit * 3.2)); g.addColorStop(0, col + '66'); g.addColorStop(0.2, col + '2a'); g.addColorStop(1, col + '00'); c.fillStyle = g; c.fillRect(0, 0, w, h) }
+  if (cx > -4000 && cx < 5000) { const g = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, unit * 3.2)); g.addColorStop(0, col + '40'); g.addColorStop(0.2, col + '1a'); g.addColorStop(1, col + '00'); c.fillStyle = g; c.fillRect(0, 0, w, h) }
   for (const q of [1, 0.25, 0.04, 0.01, 0.0025]) { const r = unit / Math.sqrt(q); if (r < 46 || r > Math.hypot(w, h) * 1.2) continue; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.strokeStyle = 'rgba(243,177,95,.13)'; c.lineWidth = 1; c.stroke(); const lx = cx + r * 0.707, ly = cy + r * 0.707; if (lx < w - 50 && ly < h - 10) { c.font = `11px ${FONT}`; c.fillStyle = 'rgba(243,177,95,.6)'; c.textAlign = 'left'; c.fillText(num(q * 100, 2) + '%', lx + 3, ly + 3) } }
   const edge = needleEdge(s.sys) * cam.k; if (edge < Math.hypot(w, h) * 1.2 && edge > 60) { c.setLineDash([2, 7]); c.beginPath(); c.arc(cx, cy, edge, 0, 7); c.strokeStyle = ui.body === EDGE ? INK.cream : 'rgba(189,176,255,.55)'; c.lineWidth = 1.6; c.stroke(); c.setLineDash([]) }
   c.beginPath(); c.arc(cx, cy, 7, 0, 7); c.fillStyle = col; c.fill(); label(c, st.name, cx, cy, col, 13, true); hits.push({ id: 'star', x: cx, y: cy, r: 9 })
@@ -64,10 +72,12 @@ function system(c: CanvasRenderingContext2D, s: State, w: number, h: number, tim
     if (b.a * cam.k < 14) continue
     c.beginPath(); o.forEach((v, i) => { const [x, y] = P(v); if (i) c.lineTo(x, y); else c.moveTo(x, y) }); c.strokeStyle = sel ? 'rgba(246,234,208,.7)' : small ? 'rgba(148,184,255,.13)' : 'rgba(148,184,255,.3)'; if (b.mark === 'invented') c.setLineDash([3, 6]); c.lineWidth = sel ? 1.6 : 1; c.stroke(); c.setLineDash([])
   }
-  // Route: planned or flown.
+  // Route: planned or flown. A hop inside one neighbourhood is drawn as seen from its planet, because the planet moves too.
+  const hub = (id: string) => { const b = BODIES[id]; if (!b || len(sub(posAU(id, now), s.pos)) > 0.03) return null; return b.parent ?? id }
+  const Q = (v: Vec, h: string | null, t: number): [number, number] => h ? P(add(sub(v, posAU(h, jd({ t }))), posAU(h, now))) : P(v)
   const f = s.flight, line: [number, number][] = []
-  if (f?.kind === 'cruise') { for (let i = 0; i <= 48; i++) { const k = f.prog + (f.total - f.prog) * i / 48; line.push(P(wayPoint(f.sys, f.from, f.dest, f.edge, share(k, f.total, f.ta), s.t + (k - f.prog)))) } stitches(c, line, INK.amber) }
-  if (ui.body && !(f?.kind === 'needle') && ui.body !== f?.dest) { const p = plan(s, ui.body, props.mode); if (p) { const q: [number, number][] = []; for (let i = 0; i <= 60; i++) { const k = p.hours * i / 60; q.push(P(wayPoint(s.sys, p.from, ui.body, p.edge, share(k, p.hours, p.ta), s.t + k))) } stitches(c, q, INK.cream); const [x, y] = q[60]; c.beginPath(); c.arc(x, y, 8, 0, 7); c.strokeStyle = INK.cream; c.lineWidth = 1.5; c.stroke() } }
+  if (f?.kind === 'cruise') { for (let i = 0; i <= 48; i++) { const k = f.prog + (f.total - f.prog) * i / 48; line.push(Q(wayPoint(f.sys, f.from, f.dest, f.edge, share(k, f.total, f.ta), s.t + (k - f.prog)), hub(f.dest), s.t + (k - f.prog))) } stitches(c, line, INK.amber) }
+  if (ui.body && !(f?.kind === 'needle') && ui.body !== f?.dest) { const p = plan(s, ui.body, props.mode); if (p) { const q: [number, number][] = []; for (let i = 0; i <= 60; i++) { const k = p.hours * i / 60; q.push(Q(wayPoint(s.sys, p.from, ui.body, p.edge, share(k, p.hours, p.ta), s.t + k), hub(ui.body), s.t + k)) } stitches(c, q, INK.cream); const [x, y] = q[60]; c.beginPath(); c.arc(x, y, 8, 0, 7); c.strokeStyle = INK.cream; c.lineWidth = 1.5; c.stroke() } }
   for (const b of list.slice().sort((a, z) => rank(a.id) - rank(z.id))) {
     if (b.parent && b.a * cam.k < 13 && b.id !== ui.body) continue
     const [x, y] = P(posAU(b.id, now)); if (x < -40 || y < -40 || x > w + 40 || y > h + 40) continue
@@ -104,7 +114,7 @@ function stars(c: CanvasRenderingContext2D, s: State, w: number, h: number) {
 watch(() => [ui.stars, game()?.sys], () => { orbits.clear(); home() })
 watch(() => ui.body, (b) => { const s = game(); if (!b || !s) return; if (b === EDGE) { home(); return } const body = BODIES[b]; if (!body || body.sys !== s.sys) return
   const v = posAU(b, jd(s)), m = Math.min(box.value!.clientWidth, box.value!.clientHeight) / 2, x = Math.abs(v[0] - cam.tx) * cam.tk, y = Math.abs(v[1] - cam.ty) * cam.tk
-  if (x > box.value!.clientWidth / 2 - 24 || y > box.value!.clientHeight / 2 - 24 || len(v) * cam.tk < m * 0.08) home() })
+  if (x > box.value!.clientWidth / 2 - 24 || y > box.value!.clientHeight / 2 - 24 || len(v) * cam.tk < m * 0.08 || (len(sub(v, s.pos)) < 0.02 && len(sub(v, s.pos)) * cam.tk < 60) || cam.tk > 20 * m / Math.max(len(v), 0.05)) home() })
 onMounted(() => { home(true); raf = requestAnimationFrame(draw); sizer = new ResizeObserver(() => home(true)); sizer.observe(box.value!) })
 onBeforeUnmount(() => { cancelAnimationFrame(raf); sizer.disconnect() })
 

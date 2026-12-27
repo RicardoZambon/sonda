@@ -7,7 +7,7 @@ import { SPEC } from '../src/engine/modules'
 import { DICT } from '../src/ui/i18n'
 
 it('has both languages with the same parameters', () => {
-  const names = (t: string) => [...new Set([...t.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort().join()
+  const names = (t: string) => [...new Set([...t.matchAll(/\{(?:\w+:)?(\w+)\}/g)].map((m) => m[1]))].sort().join()
   for (const [k, [pt, en]] of Object.entries(DICT)) { expect(pt.length, k).toBeGreaterThan(0 + (k.startsWith('unit.') ? -1 : 0)); if (!k.startsWith('ev.')) expect(names(pt), k).toBe(names(en)) }
 })
 it('has a text for each module, goal, event and world', () => {

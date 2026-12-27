@@ -58,7 +58,11 @@ export function drawWorld(c: CanvasRenderingContext2D, id: string, x: number, y:
   c.fillStyle = mix(INK.night, b.color, lit); c.fillRect(x - R, y - R, 2 * R, 2 * R)
   const h = (n: number) => { const v = Math.sin(n * 91.7 + id.length * 13.3 + id.charCodeAt(0)) * 9973; return v - Math.floor(v) }
   if (b.kind === 'gas' || b.kind === 'icegiant' || (b.star && b.r > 14000)) for (let i = 0; i < 11; i++) { c.globalAlpha = 0.16; c.fillStyle = i % 2 ? '#7b4a35' : '#fff2d8'; c.fillRect(x - R, y - R + i * R * 0.19 + h(i) * R * 0.05, 2 * R, R * (0.05 + h(i + 20) * 0.08)) }
-  else if (id === 'earth') for (let i = 0; i < 7; i++) { c.globalAlpha = 0.75; c.beginPath(); c.ellipse(x - R + h(i) * 2 * R, y - R + h(i + 9) * 1.3 * R, R * (0.14 + h(i + 3) * 0.22), R * (0.08 + h(i + 5) * 0.14), h(i) * 3, 0, 7); c.fillStyle = i % 3 === 2 ? '#f6f4ee' : '#6d9a63'; c.fill() }
+  else if (id === 'earth') {
+    const land = (n: number, px: number, py: number, q: number, tall: number, col: string) => { c.beginPath(); for (let k = 0; k <= 26; k++) { const g = (k % 26) / 26 * Math.PI * 2, w = q * R * (0.72 + 0.2 * Math.sin(g * 2 + n) + 0.16 * Math.sin(g * 3 + n * 2.3) + 0.1 * Math.sin(g * 7 + n * 5)); const lx = x + px * R + Math.cos(g) * w, ly = y + py * R + Math.sin(g) * w * tall; if (k) c.lineTo(lx, ly); else c.moveTo(lx, ly) } c.closePath(); c.fillStyle = col; c.fill() }
+    c.lineJoin = 'round'; land(1, 0.1, -1, 0.42, 0.3, '#eef2f2'); land(2.2, -0.34, -0.5, 0.42, 0.8, '#6f9c66'); land(4.1, -0.1, -0.02, 0.32, 1.4, '#5f9160'); land(5.3, 0.56, -0.56, 0.36, 0.7, '#8aa366'); land(0.4, 0.62, -0.02, 0.3, 1.2, '#b5a570')
+    c.globalAlpha = 0.55; c.strokeStyle = '#ffffff'; c.lineCap = 'round'; for (let k = 0; k < 9; k++) { const cy = y - R * 0.9 + k * R * 0.17, cx = x - R * 0.8 + h(k) * R * 1.3; c.lineWidth = R * (0.012 + h(k + 4) * 0.02); c.beginPath(); c.moveTo(cx, cy); c.quadraticCurveTo(cx + R * 0.16, cy - R * 0.06, cx + R * (0.25 + h(k + 7) * 0.25), cy + R * 0.02); c.stroke() } c.lineCap = 'butt'
+  }
   else for (let i = 0; i < 22; i++) { c.globalAlpha = 0.15; dot(c, x - R + h(i) * 2 * R, y - R + h(i + 40) * 2 * R, R * (0.02 + h(i + 80) ** 3 * 0.16), i % 3 ? '#1d1830' : '#ffffff') }
   c.globalAlpha = 1
   const sh = c.createRadialGradient(x + Math.cos(a) * R * 0.75, y + Math.sin(a) * R * 0.75, R * 0.15, x, y, R * 1.25)
