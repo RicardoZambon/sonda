@@ -24,7 +24,7 @@ Time stops when something important happens. The voyage is saved in the browser 
 
 ### Keys
 
-Space: pause. 1 to 5: speed. T: crew. C: build. M: map. D: journal. Esc: close. The mouse and touch do everything too.
+Space: pause. 1 to 5: speed. T: crew. C: build. M: map. D: journal. Arrows and Enter: choose a place on the ship. Esc: close. The mouse and touch do everything too.
 
 ## Work on it
 

@@ -130,9 +130,11 @@ export function drawShip(c: CanvasRenderingContext2D, s: State, v: View, actors:
   }
   if (v.place) for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (!placeError(s, v.place, x, y)) {
     const hot = v.hover === x + ',' + y
-    box(c, x * CW + 5, y * CH + 5, CW - 10, CH - 10, 9, hot ? 'rgba(134,217,180,.45)' : 'rgba(134,217,180,.14)'); c.setLineDash([9, 6]); c.strokeStyle = INK.mint; c.lineWidth = 2.5; c.stroke(); c.setLineDash([])
+    box(c, x * CW + 5, y * CH + 5, CW - 10, CH - 10, 9, hot ? 'rgba(134,217,180,.45)' : 'rgba(134,217,180,.14)'); c.setLineDash(hot ? [] : [9, 6]); c.strokeStyle = hot ? INK.cream : INK.mint; c.lineWidth = hot ? 4 : 2.5; c.stroke(); c.setLineDash([])
     line(c, [x * CW + 50, y * CH + 30, x * CW + 50, y * CH + 50], INK.mint, 3); line(c, [x * CW + 40, y * CH + 40, x * CW + 60, y * CH + 40], INK.mint, 3)
   }
+  const over = v.place ? undefined : s.mods.find((m) => v.hover === m.x + ',' + m.y)
+  if (over) { c.beginPath(); c.roundRect(X(over) - 2, Y(over) - 2, CW + 4, CH + 4, 10); c.globalAlpha = 0.6; c.strokeStyle = INK.cream; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1 }
   const sel = v.mod !== null ? mod(s, v.mod) : undefined
   if (sel) { c.beginPath(); c.roundRect(X(sel) - 3, Y(sel) - 3, CW + 6, CH + 6, 11); c.setLineDash([10, 6]); c.strokeStyle = INK.cream; c.lineWidth = 3.4; c.stroke(); c.setLineDash([]) }
   for (const p of s.crew) if (p.alive) { const a = actors.get(p.id); if (a) figure(c, p, a, v) }
