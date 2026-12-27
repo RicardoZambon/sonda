@@ -1,0 +1,26 @@
+{
+  "name": "sonda",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build",
+    "check": "npm run typecheck && npm run test && npm run build",
+    "sim": "tsx src/sim/run.ts",
+    "data": "node scripts/fetch-data.mjs"
+  },
+  "dependencies": { "vue": "^3.5.48" },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "tsx": "^4.23.16",
+    "typescript": "5.9",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.5"
+  }
+}
