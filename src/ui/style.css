@@ -1,7 +1,7 @@
 :root { --night: #0d1129; --cloth: #181d45; --fold: #232a5c; --edge: #39427f; --cream: #f6ead0; --amber: #f3b15f; --rose: #ff8b8f; --mint: #86d9b4; --blue: #94b8ff; --dim: #b1b5d8; --ink: #1c1836; color-scheme: dark; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #app { height: 100%; overflow: hidden; }
-body { background: var(--night); color: var(--cream); font: 16px/1.4 Candara, Optima, "Gill Sans", "Gill Sans MT", "Trebuchet MS", sans-serif; font-variant-numeric: lining-nums tabular-nums; -webkit-text-size-adjust: 100%; }
+body { background: var(--night); color: var(--cream); font-size: 16px; line-height: 1.4; font-family: Candara, Optima, "Gill Sans", "Gill Sans MT", "Trebuchet MS", sans-serif; font-variant-numeric: lining-nums tabular-nums; -webkit-text-size-adjust: 100%; }
 button, input { font: inherit; color: inherit; font-variant-numeric: inherit; }
 button { cursor: pointer; border: 0; background: none; text-align: left; touch-action: manipulation; }
 button:disabled { cursor: not-allowed; opacity: .5; }

@@ -94,6 +94,10 @@ describe('crew', () => {
     for (let h = 0; h < 24 * 200 && !s.stats.lost; h++) { keep(); if (warned < 0 && s.crew.some((p) => p.critical)) warned = s.t; run(s, 1) }
     expect(warned).toBeGreaterThan(24 * 10); expect(s.t - warned).toBeGreaterThan(48); expect(s.crew.find((p) => !p.alive)!.died!.cause).toBe('hunger')
   })
+  it('puts the cause before the people who suffer from it', () => {
+    const s = run(quiet(), 5); s.res.food = 0; for (const p of s.crew) p.critical = 5
+    const k = alerts(s).map((a) => a.k); expect(k.indexOf('out.food')).toBeLessThan(k.indexOf('criticalMany')); expect(k).not.toContain('critical')
+  })
   it('half of the food keeps everyone alive', () => {
     const s = quiet(); s.res.food = 0; s.at = null; s.pos = [1, 0, 0]; run(s, 24 * 90); expect(s.stats.lost).toBe(0)
   })

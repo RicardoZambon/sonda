@@ -20,7 +20,7 @@ const errs = computed(() => { void ui.v; const s = game(); return { call: callEr
       <li v-for="a in list.slice(0, 7)" :key="a.id" :class="'lv' + a.lv">
         <button class="what" @click="look(a)"><Icon :n="a.k.startsWith('fault.') ? a.k.slice(6) : a.lv > 1 ? 'alert' : 'now'" /><span><b>{{ t('al.' + a.k, a.p) }}</b>
           <small v-if="a.by.length" class="by"><Icon n="hand" :s="15" />{{ t(a.by.length > 1 ? 'takesMany' : 'takes', { names: names(a.by) }) }}</small>
-          <small v-else-if="a.mod !== undefined && a.lv > 1 || a.k === 'critical' || a.k === 'sick'" class="by none">{{ t('nobody') }}</small></span></button>
+          <small v-else-if="a.mod !== undefined && a.lv > 1 || a.k.startsWith('critical') || a.k === 'sick'" class="by none">{{ t('nobody') }}</small></span></button>
         <i v-if="a.part !== undefined && a.part > 0" class="part"><i :style="{ width: a.part * 100 + '%' }" /></i>
         <button v-if="a.act" class="do" @click="act(a)">{{ t('act.' + a.act) }}</button>
         <button v-else-if="a.mod !== undefined && !a.by.length" class="do" @click="look(a)">{{ t('orderTo') }}</button>
@@ -29,7 +29,7 @@ const errs = computed(() => { void ui.v; const s = game(); return { call: callEr
     </ul>
     <div v-if="goal" class="patch">
       <small>{{ t('goal') }}</small><b>{{ t('goal.' + goal.id) }}</b><p>{{ t('goalText.' + goal.id) }}</p>
-      <button v-if="['moon', 'mars', 'belt', 'jupiter', 'saturn', 'edge', 'star', 'world', 'probe', 'mine'].includes(goal.id)" @click="ui.tab = 'now'; open('map')">{{ t('openMap') }}</button>
+      <button v-if="['moon', 'mars', 'belt', 'jupiter', 'saturn', 'edge', 'star', 'five', 'world', 'probe', 'mine'].includes(goal.id)" @click="ui.tab = 'now'; open('map')">{{ t('openMap') }}</button>
       <button v-else @click="ui.tab = 'now'; open('build')">{{ t('tab.build') }}</button>
     </div>
     <h3>{{ t('together') }}</h3>

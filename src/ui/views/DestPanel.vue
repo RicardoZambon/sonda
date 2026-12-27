@@ -8,7 +8,7 @@ import { len, needleEdge, posAU, sub } from '../../engine/orbits'
 import { NEEDLE_KWH, ready } from '../../engine/modules'
 import { jd } from '../../engine/flight'
 import type { Mode, State } from '../../engine/types'
-import { bodyName, has, names, num, short, span, t } from '../i18n'
+import { bodyName, has, names, num, short, span, t, upper } from '../i18n'
 import { game, run, toast, touch, ui } from '../store'
 import Icon from '../Icon.vue'
 import Mark from '../Mark.vue'
@@ -122,7 +122,7 @@ const lightText = (l: number) => short(l * 100) + '%'
       <template v-for="(p, i) in places" :key="p.b.id">
         <li v-if="p.b.id !== game().at || true" :class="{ gap: i > 0 && places[i - 1].b.group !== p.b.group, moon: !!p.b.parent }"><button @click="ui.body = p.b.id"><i :style="{ background: p.b.color }" /><b>{{ bodyName(p.b.id) }}</b><span>{{ p.b.id === game().at ? t('thisPlace') : p.hours ? span(p.hours) : '' }}</span><small>{{ p.b.sites.map((x) => t('res.' + x.k).toLowerCase()).join(', ') || t('noSites') }}. {{ t('sunlight') }}: {{ lightText(p.light) }}</small></button></li>
       </template>
-      <li v-if="len(game().pos) < needleEdge(game().sys)" class="gap"><button @click="ui.body = EDGE"><i style="background:#bdb0ff" /><b>{{ t('edge') }}</b><span>{{ span(plan(game(), EDGE, 'normal')?.hours ?? 0) }}</span><small>{{ num(needleEdge(game().sys), 1) }} {{ t('auUnit') }}</small></button></li>
+      <li v-if="len(game().pos) < needleEdge(game().sys)" class="gap"><button @click="ui.body = EDGE"><i style="background:#bdb0ff" /><b>{{ upper(t('edge')) }}</b><span>{{ span(plan(game(), EDGE, 'normal')?.hours ?? 0) }}</span><small>{{ num(needleEdge(game().sys), 1) }} {{ t('auUnit') }}</small></button></li>
     </ul>
   </section>
 </template>

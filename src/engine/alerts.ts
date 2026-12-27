@@ -8,18 +8,19 @@ export interface Alert { id: string; k: string; lv: 1 | 2 | 3; p: Record<string,
 
 /** Everything that is wrong or will be wrong soon, worst first, with the people who work on it. */
 export function alerts(s: State): Alert[] {
-  const a: Alert[] = [], crew = alive(s), n = crew.length
+  const a: Alert[] = [], crew = alive(s), n = crew.length, weak = crew.filter((p) => p.critical), help = s.drone ? undefined : 'help' as const
   for (const m of s.mods) if (m.fault) {
     const f = m.fault, by = crew.filter((p) => p.task.k === 'fix' && p.task.mod === m.id).map((p) => p.id), vital = m.k === 'air' || m.k === 'water'
     a.push({ id: 'f' + m.id, k: isOuter(m) && !canGoOut(s) ? 'faultLocked' : 'fault.' + f.k, lv: f.k === 'fire' || f.k === 'breach' || vital ? 3 : 2, p: { mod: '@mod.' + m.k }, mod: m.id, by, part: f.done / f.need })
   }
   for (const p of crew) {
     const by = crew.filter((q) => (q.task.k === 'treat' || q.task.k === 'talk') && q.task.who === p.id).map((q) => q.id), base = { who: p.id, by }
-    if (p.critical) a.push({ id: 'c' + p.id, k: 'critical', lv: 3, p: { who: p.name, g: p.g, hours: Math.max(1, 72 - p.critical) }, ...base })
+    if (p.critical) { if (weak.length < 3) a.push({ id: 'c' + p.id, k: 'critical', lv: 3, p: { who: p.name, g: p.g, hours: Math.max(1, 72 - p.critical) }, ...base }) }
     else if (worst(p) > 15) { const c = p.conds.slice().sort((x, y) => y.sev - x.sev)[0]; a.push({ id: 's' + p.id, k: 'sick', lv: worst(p) > 45 ? 3 : 2, p: { who: p.name, g: p.g, cond: '@cond.' + c.k }, ...base }) }
     if (p.fatigue > 86) a.push({ id: 't' + p.id, k: 'tired', lv: 1, p: { who: p.name, g: p.g }, who: p.id, by: [] })
     if (p.mood < 36) a.push({ id: 'm' + p.id, k: 'sad', lv: p.mood < 22 ? 2 : 1, p: { who: p.name, g: p.g }, ...base, act: s.t - s.lastEvening > 240 ? 'evening' : 'call' })
   }
+  if (weak.length > 2) a.push({ id: 'weak', k: 'criticalMany', lv: 3, p: { n: weak.length }, by: crew.filter((p) => p.task.k === 'treat').map((p) => p.id) })
   if (s.storm) a.push(s.storm.warn > 0 ? { id: 'storm', k: 'stormSoon', lv: 3, p: { hours: s.storm.warn }, by: [], act: s.shelter ? undefined : 'shelter' } : { id: 'storm', k: s.shelter ? 'stormSafe' : 'stormNow', lv: s.shelter ? 2 : 3, p: { hours: s.storm.left }, by: [], act: s.shelter ? undefined : 'shelter' })
   else if (s.shelter) a.push({ id: 'storm', k: 'shelterIdle', lv: 1, p: {}, by: [], act: 'unshelter' })
   const glow = ambient(s), dose = Math.max(0, ...crew.map((p) => p.acute))
@@ -28,9 +29,9 @@ export function alerts(s: State): Alert[] {
   const cap = capacity(s)
   for (const [r, bad, soon] of [['oxygen', 12, 30], ['water', 25, 60], ['food', 30, 70]] as [Res, number, number][]) {
     const d = daysLeft(s, r), extra = r === 'water' ? s.res.ice * 100 / Math.max(1, s.res.water) + 1 : 1, days = d * extra, share = s.res[r] / cap[r]
-    if (s.res[r] < 1) a.push({ id: r, k: 'out.' + r, lv: 3, p: {}, by: [], act: 'help' })
-    else if (days < soon && s.flowT > 40) a.push({ id: r, k: 'days.' + r, lv: days < bad ? 3 : 2, p: { days: Math.floor(days) }, by: [], act: days < bad ? 'help' : r === 'food' && !s.policy.rations ? 'rations' : undefined })
-    else if (share < 0.12) a.push({ id: r, k: 'little.' + r, lv: 2, p: { n: Math.round(s.res[r]) }, by: [], act: 'help' })
+    if (s.res[r] < 1) a.push({ id: r, k: 'out.' + r, lv: 3, p: {}, by: [], act: help })
+    else if (days < soon && s.flowT > 40) a.push({ id: r, k: 'days.' + r, lv: days < bad ? 3 : 2, p: { days: Math.floor(days) }, by: [], act: days < bad ? help : r === 'food' && !s.policy.rations ? 'rations' : undefined })
+    else if (share < 0.12) a.push({ id: r, k: 'little.' + r, lv: 2, p: { n: Math.round(s.res[r]) }, by: [], act: help })
   }
   const gap = s.power.demand - s.power.supply, bc = batteryCap(s)
   if (gap > 0.5) {
@@ -49,6 +50,8 @@ export function alerts(s: State): Alert[] {
   if (n > 0 && n > 5 * s.mods.filter((m) => m.k === 'quarters' && !m.build).length) a.push({ id: 'crowd', k: 'crowd', lv: 1, p: {}, by: [], act: 'build' })
   const nd = s.mods.find((m) => m.k === 'needle' && works(m))
   if (nd && nd.charge < NEEDLE_KWH && gap > -2 && s.sys === 'sol') a.push({ id: 'needle', k: 'needleNoPower', lv: 1, p: {}, mod: nd.id, by: [], act: 'build' })
-  return a.sort((x, y) => y.lv - x.lv)
+  // The cause comes before the people who suffer from it.
+  const late = (x: Alert) => x.k === 'dark' ? 0 : x.k.startsWith('critical') || x.k === 'sick' ? 2 : 1
+  return a.sort((x, y) => y.lv - x.lv || late(x) - late(y))
 }
 export { mod }

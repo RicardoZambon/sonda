@@ -22,7 +22,7 @@ const joined = (w: string, v: string | number | undefined) => { const f = v === 
 export function t(k: string, p: Params = {}): string {
   const e = DICT[k]
   if (!e) return k
-  return e[lang.value].replace(/\{g\|([^|}]*)\|([^}]*)\}/g, (_, m, f) => (p.g === 'f' ? f : m)).replace(/\{(de|em|para|o):(\w+)\}/g, (_, w, n) => joined(w, p[n])).replace(/\{(\w+)\}/g, (_, n) => value(p[n]))
+  return e[lang.value].replace(/\{g\|([^|}]*)\|([^}]*)\}/g, (_, m, f) => (p.g === 'f' ? f : m)).replace(/\{(de|em|para|o):(\w+)\}/g, (_, w, n) => joined(w, p[n])).replace(/\{(\w+)\}/g, (_, n) => value(p[n])).replace(/(^|[^\d.,])1 (dia|day|hora|hour)s\b/g, (_, a, b) => a + '1 ' + b)
 }
 /** "Iara, Tomé e Lena" */
 export const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
