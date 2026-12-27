@@ -16,7 +16,7 @@ const kind = computed(() => ui.modal ?? (ui.result ? 'result' : ev.value ? 'even
 const box = ref<HTMLElement>(), file = ref<HTMLInputElement>()
 watch(kind, async (k) => { if (k) { await nextTick(); box.value?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true }) } }, { immediate: true })
 const slots = computed(() => { void ui.v; return ui.modal === 'menu' ? readSlots() : [] })
-const stats = computed(() => { const s = game(); return [[t('statCrew'), num(alive(s).length)], [t('statRescued'), num(s.stats.rescued)], [t('statLost'), num(s.stats.lost)], [t('statFixed'), num(s.stats.fixed)], [t('statKm'), km(s.stats.km) + ' km'], [t('statWorlds'), num(s.visited.length)]] })
+const stats = computed(() => { const s = game(); return [[t('statCrew'), num(alive(s).length)], [t('statRescued'), num(s.stats.rescued)], [t('statLost'), num(s.stats.lost)], [t('statFixed'), num(s.stats.fixed)], [t('statKm'), km(s.stats.km) + t('kmUnit')], [t('statWorlds'), num(s.visited.length)]] })
 const years = computed(() => num(game().t / 8766, 1))
 const facts = Object.values(BODIES).filter((b) => b.sys === 'sol' && has('fact.' + b.id))
 function download() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportText()], { type: 'application/json' })); a.download = `sonda-${Math.floor(game().t / 24)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }

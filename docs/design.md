@@ -46,7 +46,7 @@ The **Needle** is a drive that joins two far points of space, as a stitch does.
 One light-year takes 12 days. It works only far from a star: 20 AU for a star like the Sun.
 It needs helium-3 and much energy. All other physics stays honest.
 
-Two smaller assumptions are shown as estimated: a strong plasma drive (5 mm/s², at most 60 km/s) and flights in a straight line to the place where the target will be.
+Two smaller assumptions are shown as estimated: a strong plasma drive (5 mm/s², at most 60 km/s) and simple routes. A route goes to the place where the target will be, and it bends round the star when the target is on the far side.
 
 ## Ways out of a bad spiral
 
