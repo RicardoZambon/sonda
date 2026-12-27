@@ -25,6 +25,7 @@ export function t(k: string, p: Params = {}): string {
   return e[lang.value].replace(/\{g\|([^|}]*)\|([^}]*)\}/g, (_, m, f) => (p.g === 'f' ? f : m)).replace(/\{(de|em|para|o):(\w+)\}/g, (_, w, n) => joined(w, p[n])).replace(/\{(\w+)\}/g, (_, n) => value(p[n]))
 }
 /** "Iara, Tomé e Lena" */
+export const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export const names = (list: string[]) => list.length > 1 ? list.slice(0, -1).join(', ') + (lang.value ? ' and ' : ' e ') + list.at(-1) : list[0] ?? ''
 export const num = (v: number, d = 0) => v.toLocaleString(lang.value ? 'en-GB' : 'pt-BR', { maximumFractionDigits: d, minimumFractionDigits: 0 })
 export const signed = (v: number, d = 1) => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), d)

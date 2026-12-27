@@ -22,7 +22,7 @@ const ICON: Record<Duty, string> = { repair: 'parts', build: 'build', grow: 'gre
       <span class="mini"><Bar :v="p.health" :bad="p.health < 50" :label="t('health')" /><Bar :v="100 - p.fatigue" :bad="p.fatigue > 80" :label="t('rest')" /><Bar :v="p.mood" :bad="p.mood < 36" :label="t('mood')" /></span></button></li></ul>
     <p class="legend"><span>{{ t('health') }}</span><span>{{ t('rest') }}</span><span>{{ t('mood') }}</span></p>
     <h3>{{ t('duties') }}</h3><p class="dim">{{ t('dutiesHelp') }}</p>
-    <table class="duty"><thead><tr><th></th><th v-for="d in DUTIES" :key="d" :title="t('dutyAbout.' + d)"><Icon :n="ICON[d]" :s="18" /><span>{{ t('duty.' + d) }}</span></th></tr></thead>
+    <table class="duty"><thead><tr><th></th><th v-for="d in DUTIES" :key="d" :title="t('duty.' + d) + ': ' + t('dutyAbout.' + d)"><Icon :n="ICON[d]" :s="18" /><span>{{ t('dutyShort.' + d) }}</span></th></tr></thead>
       <tbody><tr v-for="p in crew" :key="p.id"><th>{{ p.name }}</th><td v-for="d in DUTIES" :key="d"><button :class="'p' + p.duty[d]" :aria-label="`${p.name}, ${t('duty.' + d)}: ${t('prio.' + p.duty[d])}`" :title="t('prio.' + p.duty[d])" @click="cycle(p, d)"><i v-for="n in 3" :key="n" :class="{ f: p.duty[d] >= n }" /></button></td></tr></tbody></table>
     <template v-if="gone.length"><h3>{{ t('statLost') }}</h3><p v-for="p in gone" :key="p.id" class="dim"><b>{{ p.name }}</b>. {{ t('died', { n: num(Math.floor((p.died?.t ?? 0) / 24) + 1), cause: '@cause.' + p.died?.cause }) }}</p></template>
   </section>

@@ -112,15 +112,16 @@ export function act(s: State, p: Player) {
   }
   if (next === 'edge' && ok) {
     // Without the Needle and its helium the edge is only cold and dark: gather more first.
-    if (!s.mods.some((m) => m.k === 'needle' && !m.build) || s.res.helium < needleHelium(starDistance('sol', p.route[p.leg + 1])) || supplyAt(s, 0) < demandAt(s, 0) * 1.12 || (waterDays(s) < 850 && s.res.ice < capacity(s).ice - 6) || foodDays(s) < 400) { if (stay > 60) shuttle(s, p); return }
+    if (!s.mods.some((m) => m.k === 'needle' && !m.build) || s.res.helium < needleHelium(starDistance('sol', p.route[p.leg + 1])) || supplyAt(s, 0) < demandAt(s, 0) * 1.12 || (waterDays(s) < 850 && s.res.ice < capacity(s).ice - 6) || foodDays(s) < 400) { if (stay > 60) shuttle(s); return }
   }
   if (hot && next !== 'edge') ok = true
   if (!ok) return
-  const go = (d: string) => { const mode: Mode = good ? (plan(s, d, 'normal')?.fuel ?? 99) <= s.res.fuel ? 'normal' : 'eco' : p.style === 'greedy' ? 'fast' : 'normal'; let e = depart(s, d, mode); if (e === 'noFuel') e = depart(s, d, 'eco'); if (e === 'noFuel' && stay > 200) { if (!callHelp(s)) p.calledHelp++; if (stay > 500) e = depart(s, d, 'drift') } return !e }
-  if (good && !hot && next !== 'edge' && next !== 'moon') { const f = plan(s, next, 'normal'); if (f && stay < 400 && (foodDays(s) < f.hours / 24 + 50 || waterDays(s) < f.hours / 24 + 90)) return }
+  const go = (d: string) => { const mode: Mode = good ? pickPlan(s, d)?.mode ?? 'eco' : p.style === 'greedy' ? 'fast' : 'normal'; let e = depart(s, d, mode); if (e === 'noFuel') e = depart(s, d, 'eco'); if (e === 'noFuel' && stay > 200) { if (!callHelp(s)) p.calledHelp++; if (stay > 500) e = depart(s, d, 'drift') } return !e }
+  if (good && !hot && next !== 'edge' && next !== 'moon') { const f = pickPlan(s, next); if (f && stay < 700 && (foodDays(s) < f.hours / 24 + 50 || waterDays(s) < f.hours / 24 + 90)) return }
   if (good && !hot && next !== 'edge' && next !== 'moon') { const f = plan(s, next, 'normal'); if (f && supplyAt(s, f.light) < demandAt(s, f.light) * 0.95 && stay < 500) return }
   if (go(next === 'edge' ? EDGE : next)) p.leg++
 }
+const pickPlan = (s: State, d: string) => { const n = plan(s, d, 'normal'); return n && n.fuel <= s.res.fuel ? n : plan(s, d, 'eco') }
 const waterDays = (s: State) => (s.res.water + s.res.ice * 95) / (alive(s).length * 1.35 + count(s, 'greenhouse') * 1.6)
 const foodDays = (s: State) => { const n = -(net(s, 'food')); return n > 0.2 ? s.res.food / n : 999 }
 /** Water, parts or food run low and this place has nothing: go to the nearest place that has it. */
@@ -136,10 +137,10 @@ function detour(s: State): boolean {
 }
 const SYS: Record<string, 1> = { proxima: 1, barnard: 1 }
 /** Goes between the metal and helium places until the Needle is ready. */
-function shuttle(s: State, p: Player) {
+function shuttle(s: State) {
   if (supplyAt(s, 0) < demandAt(s, 0) * 1.12 && s.res.metals > 40) return
   const needHe = s.res.helium < needleHelium(5.96), dry = waterDays(s) < 850 && s.res.ice < capacity(s).ice - 6, want = needHe ? ['saturn', 'uranus'] : dry ? ['enceladus', 'tethys', 'dione', 'rhea', 'callisto', 'ceres'] : ['psyche', 'vesta', 'callisto', 'iapetus', 'rhea']
   const d = want.filter((id) => id !== s.at && sitesOf(s, id).some((x) => x.k === (needHe ? 'helium' : dry ? 'ice' : 'metals') && x.left > 5)).map((id) => ({ id, f: plan(s, id, 'eco') })).filter((x) => x.f && x.f.fuel < s.res.fuel).sort((a, b) => a.f!.hours - b.f!.hours)[0]
-  if (d && !depart(s, d.id, 'eco')) void p
+  if (d && (dry || waterDays(s) > d.f!.hours / 24 + 90)) depart(s, d.id, 'eco')
 }
 export const describe = (s: State) => `${s.at ? BODIES[s.at].id : s.flight?.dest ?? 'space'} crew ${alive(s).length} know ${s.knowledge.toFixed(0)} mods ${s.mods.length} ` + Object.entries(s.res).map(([k, v]) => k + ' ' + v.toFixed(0)).join(' ') + ` bat ${s.battery.toFixed(0)}/${batteryCap(s).toFixed(0)} sup ${s.power.supply.toFixed(0)} dem ${s.power.demand.toFixed(0)} he ${count(s, 'needle')} mood ${(alive(s).reduce((n, p) => n + p.mood, 0) / alive(s).length).toFixed(0)} hp ${(alive(s).reduce((n, p) => n + p.health, 0) / alive(s).length).toFixed(0)} cond ${(s.mods.reduce((n, m) => n + m.cond, 0) / s.mods.length).toFixed(0)} faults ${s.mods.filter((m) => m.fault).length} air ${ready(s, 'air').length}`

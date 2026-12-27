@@ -4,7 +4,7 @@ import { alive, tie } from '../../engine/core'
 import { moodTarget } from '../../engine/crew'
 import { openTasks, order } from '../../engine/game'
 import { SKILLS, type Task } from '../../engine/types'
-import { num, signed, t } from '../i18n'
+import { num, signed, t, upper } from '../i18n'
 import { doing, why } from '../person'
 import { game, toast, touch, ui } from '../store'
 import Bar from '../Bar.vue'
@@ -23,7 +23,7 @@ const same = (o: Omit<Task, 'why'>) => p.value.order?.k === o.k && p.value.order
 <template>
   <section v-if="p" class="pad">
     <button class="back" @click="ui.person = null">{{ t('back') }}</button>
-    <div class="head"><Face :look="p.look" :s="58" /><div><h2>{{ p.name }}</h2><p>{{ t('job.' + p.job) }}, {{ t('from', { home: p.home }) }}. {{ t('trait.' + p.trait) }}.</p></div></div>
+    <div class="head"><Face :look="p.look" :s="58" /><div><h2>{{ p.name }}</h2><p>{{ t('job.' + p.job) }}, {{ t('from', { home: p.home }) }}. {{ upper(t('trait.' + p.trait)) }}.</p></div></div>
     <p v-if="!p.alive" class="dim">{{ t('died', { n: Math.floor((p.died?.t ?? 0) / 24) + 1, cause: '@cause.' + p.died?.cause }) }}</p>
     <template v-else>
       <p class="says"><b>{{ doing(game(), p) }}</b><span>{{ why(p) }}</span></p>

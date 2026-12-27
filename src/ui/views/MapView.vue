@@ -30,7 +30,7 @@ function ring(id: string, now: number): Vec[] {
 function home(jump = false) {
   const s = game(), el = box.value; if (!s || !el) return
   const aim = ui.body ?? s.flight?.dest
-  const m = Math.min(el.clientWidth, el.clientHeight) / 2, d = len(s.pos)
+  const m = Math.min(el.clientWidth, el.clientHeight - 100) / 2, d = len(s.pos)
   // A target in the same neighbourhood gets a close view.
   if (aim && BODIES[aim]?.sys === s.sys) { const v = posAU(aim, jd(s)), near = len(sub(v, s.pos)); if (near < 0.02 && near > 0) { const e = BODIES[aim], c = e.parent ? posAU(e.parent, jd(s)) : v; cam.tk = m / Math.max(near * 1.7, len(sub(v, c)) * 1.5); cam.tx = c[0]; cam.ty = c[1]; if (jump || ui.calm) { cam.k = cam.tk; cam.x = cam.tx; cam.y = cam.ty } return } }
   const focus = ui.body && BODIES[ui.body]?.sys === s.sys ? len(posAU(ui.body, jd(s))) : ui.body === EDGE ? needleEdge(s.sys) : 0
